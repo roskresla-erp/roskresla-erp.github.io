@@ -105,7 +105,6 @@ function enterAppAs(found) {
     el('logDate').value = new Date().toISOString().slice(0, 10);
   }
 
-  // Настраиваем видимость вкладок строго по роли
   if (el('nav-schedule')) el('nav-schedule').style.display = isDriver ? 'none' : '';
   if (el('nav-logistics')) el('nav-logistics').style.display = (isDriver || isStaffManager(found)) ? '' : 'none';
   if (el('nav-fg')) el('nav-fg').style.display = isStaffManager(found) ? '' : 'none';
@@ -171,7 +170,7 @@ async function bootstrap() {
       sbFetch('model_variants?order=id'),
       sbFetch('worker_allowed_models')
     ]);
-        const fresh = {
+    const fresh = {
       workshops: res[0] || [], shifts: res[1] || [], workers: res[2] || [],
       models: res[3] || [], variants: res[4] || [], allowances: res[5] || []
     };
@@ -522,12 +521,11 @@ function openOrderModal(orderId) {
   el('oNum').value = o ? o.order_number : ('ЗК-' + Math.floor(100 + Math.random() * 900));
   el('oDate').value = o && o.order_date ? o.order_date : new Date().toISOString().slice(0, 10);
   el('oMgr').value = o ? (o.manager_name || '') : (state.user ? state.user.name : '');
-    populateDriversSelect();
+  populateDriversSelect();
   el('oDrvSel').value = o && o.driver_id ? String(o.driver_id) : '';
   el('oDelivDate').value = o && o.delivery_date ? o.delivery_date : (o && o.order_date ? o.order_date : new Date().toISOString().slice(0, 10));
-    if (el('oAddrSuggest')) el('oAddrSuggest').value = '';
+  if (el('oAddrSuggest')) el('oAddrSuggest').value = '';
   if (el('addrSuggestDropdown')) el('addrSuggestDropdown').classList.add('hidden');
-  initYandexSuggestOnce();
   el('oSrc').value = o ? (o.lead_source || '') : '';
   el('oCust').value = o ? (o.customer_name || '') : '';
   el('oPhone').value = o ? (o.customer_phone || '') : '';
@@ -652,9 +650,7 @@ async function updateSaleStatus(orderId, newStatus) {
   try {
     await sbFetch('sales_orders?id=eq.' + orderId, { method: 'PATCH', body: JSON.stringify({ status: newStatus }) });
     loadFinishedGoods();
-  } catch (err) {
-    alert('⚠️ ' + err.message);
-  }
+  } catch (err) { alert('⚠️ ' + err.message); }
 }
 
 function exportOrdersCsv() {
@@ -806,6 +802,7 @@ async function dismissWorker(workerId) {
     state.workers = state.workers.filter(x => x.id !== workerId);
     try { localStorage.removeItem('mes_catalog_v2'); } catch (e) {}
     renderCatalogWorkers();
+    populateDriversSelect();
     alert('Сотрудник «' + w.name + '» уволен и переведён в архив.');
   } catch (err) { alert('Ошибка увольнения: ' + err.message); }
 }
@@ -841,8 +838,8 @@ function renderCatalogWorkers() {
 async function loadAnalytics() {
   const mStr = el('repMonth').value;
   const parts = mStr.split('-');
-const yr = Number(parts[0]);
-const mo = Number(parts[1]);
+  const yr = Number(parts[0]);
+  const mo = Number(parts[1]);
   const lastDay = new Date(yr, mo, 0).getDate();
   const dateFrom = mStr + '-01';
   const dateTo = mStr + '-' + String(lastDay).padStart(2, '0');
@@ -851,9 +848,10 @@ const mo = Number(parts[1]);
   let url = 'tasks?work_date=gte.' + dateFrom + '&work_date=lte.' + dateTo + '&status=eq.active';
   if (isWorker) url += '&worker_id=eq.' + state.user.id;
   const mTasks = await sbFetch(url) || [];
-const visibleWorkers = isWorker
- ? state.workers.filter(w => w.id === state.user.id)
- : state.workers.filter(w => w.role === 'worker');
+
+  const visibleWorkers = isWorker
+    ? state.workers.filter(w => w.id === state.user.id)
+    : state.workers.filter(w => w.role === 'worker');
 
   el('repWorkersBody').innerHTML = visibleWorkers.map(w => {
     const wt = mTasks.filter(t => t.worker_id === w.id);
@@ -917,7 +915,6 @@ const visibleWorkers = isWorker
     '<tr><td><b>' + r.model + '</b></td><td>' + r.mat + '</td><td class="tc">' + r.w1 + '</td><td class="tc">' + r.avg3 + '</td><td class="tc">' + r.trend + '</td><td class="tc" style="background:#dbeafe;font-weight:700;">' + r.fc + '</td><td class="tc">' + r.next + '</td><td class="tc" style="color:#b91c1c;font-weight:700;">' + r.toPlan + '</td></tr>'
   ).join('');
 }
-
 function shiftLogDate(days) {
   const d = new Date(el('logDate').value || new Date().toISOString().slice(0, 10));
   d.setDate(d.getDate() + days);
@@ -969,10 +966,11 @@ function renderLogisticsGrids(orders) {
         ? '<span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">📦 Готово на складе</span>'
         : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">⏳ Ещё в цеху</span>');
 
-        const navQuery = encodeURIComponent([o.city || 'Москва', o.street, o.house].filter(Boolean).join(', '));
+    const navBase = 'https://' + 'yandex.ru/' + 'maps/?text=';
+    const navQuery = encodeURIComponent([o.city || 'Москва', o.street, o.house].filter(Boolean).join(', '));
     let actionHtml = '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">' +
       '<button class="btn btn-light" style="padding:6px 10px;font-size:12px;" onclick="focusOrderOnMap(' + o.id + ')">📍 На карте</button>' +
-      '<a href="https://yandex.ru' + navQuery + '" target="_blank" class="btn btn-light" style="padding:6px 10px;font-size:12px;text-decoration:none;">🧭 Навигатор</a>';
+      '<a href="' + navBase + navQuery + '" target="_blank" class="btn btn-light" style="padding:6px 10px;font-size:12px;text-decoration:none;">🧭 Навигатор</a>';
 
     if (mode === 'free') {
       actionHtml += '<button class="btn btn-primary" style="flex:1;" onclick="claimDelivery(' + o.id + ')">🙋 Забронировать за собой</button>';
@@ -980,7 +978,7 @@ function renderLogisticsGrids(orders) {
       actionHtml += '<button class="btn btn-green" style="flex:1;padding:7px;" onclick="completeDelivery(' + o.id + ',' + toCollect + ')">✅ Доставлено</button>';
     }
     actionHtml += '</div>';
-    
+
     const drvLine = !isDriver && o.driver_name
       ? '<div style="font-size:12px;color:#1e40af;margin-bottom:6px;">🚚 Водитель: <b>' + o.driver_name + '</b></div>'
       : '';
@@ -1060,33 +1058,34 @@ async function completeDelivery(orderId, defaultCash) {
   }
 }
 let logMap = null;
+let logMarkersLayer = null;
 let logPlacemarks = {};
 let geoCache = {};
-let yandexSuggestInited = false;
 let suggestDebounce = null;
-try { geoCache = JSON.parse(localStorage.getItem('mes_geo_cache_v1') || '{}'); } catch (e) {}
+try { geoCache = JSON.parse(localStorage.getItem('mes_geo_cache_v2') || '{}'); } catch (e) {}
 
 function ensureLogisticsMap() {
-  return new Promise(resolve => {
-    if (logMap) {
-      logMap.container.fitToViewport();
-      resolve(logMap);
-      return;
-    }
-    if (typeof ymaps === 'undefined') {
-      el('logisticsMap').innerHTML = '<div style="padding:20px;color:#64748b;">Не удалось загрузить скрипт Яндекс.Карт. Проверьте интернет-соединение.</div>';
-      resolve(null);
-      return;
-    }
-    ymaps.ready(() => {
-      logMap = new ymaps.Map('logisticsMap', {
-        center: [55.7558, 37.6173],
-        zoom: 10,
-        controls: ['zoomControl', 'fullscreenControl', 'geolocationControl']
-      });
-      resolve(logMap);
-    });
-  });
+  if (logMap) {
+    setTimeout(() => logMap.invalidateSize(), 100);
+    return logMap;
+  }
+  if (typeof L === 'undefined') {
+    el('logisticsMap').innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">Библиотека карты Leaflet не подключена в index.html!</div>';
+    return null;
+  }
+  logMap = L.map('logisticsMap').setView([55.7558, 37.6173], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap'
+  }).addTo(logMap);
+  logMarkersLayer = L.layerGroup().addTo(logMap);
+  setTimeout(() => logMap.invalidateSize(), 150);
+  return logMap;
+}
+
+function buildSearchUrl(queryText) {
+  const base = 'https://' + 'nominatim.' + 'openstreetmap.org/' + 'search';
+  return base + '?format=json&addressdetails=1&accept-language=ru&limit=7&countrycodes=ru&viewbox=36.7,56.3,38.6,55.0&q=' + encodeURIComponent(queryText);
 }
 
 async function geocodeMoscowOrder(o) {
@@ -1096,38 +1095,30 @@ async function geocodeMoscowOrder(o) {
   if (geoCache[rawAddr]) return geoCache[rawAddr];
 
   try {
-    if (typeof ymaps !== 'undefined') {
-      const res = await ymaps.geocode(rawAddr, { results: 1, boundedBy: [[55.1, 36.8], [56.2, 38.5]] });
-      const first = res.geoObjects.get(0);
-      if (first) {
-        const coords = first.geometry.getCoordinates();
-        geoCache[rawAddr] = coords;
-        try { localStorage.setItem('mes_geo_cache_v1', JSON.stringify(geoCache)); } catch (e) {}
-        return coords;
-      }
-    }
-  } catch (e) {}
-
-  try {
-    const url = 'https://openstreetmap.org' + encodeURIComponent(rawAddr);
-    const resp = await fetch(url);
+    const resp = await fetch(buildSearchUrl(rawAddr));
     const arr = await resp.json();
     if (arr && arr.length) {
       const coords = [parseFloat(arr[0].lat), parseFloat(arr[0].lon)];
       geoCache[rawAddr] = coords;
-      try { localStorage.setItem('mes_geo_cache_v1', JSON.stringify(geoCache)); } catch (e) {}
+      try { localStorage.setItem('mes_geo_cache_v2', JSON.stringify(geoCache)); } catch (e) {}
       return coords;
     }
   } catch (e) {}
-
   return null;
 }
 
-async function updateLogisticsMap(orders) {
-  const map = await ensureLogisticsMap();
-  if (!map) return;
+function makePinIcon(colorHex, label) {
+  return L.divIcon({
+    className: '',
+    html: '<div style="background:' + colorHex + ';color:#fff;font-weight:700;font-size:11px;padding:3px 7px;border-radius:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);white-space:nowrap;transform:translate(-30%,-50%);">' + label + '</div>'
+  });
+}
 
-  map.geoObjects.removeAll();
+async function updateLogisticsMap(orders) {
+  const map = ensureLogisticsMap();
+  if (!map || !logMarkersLayer) return;
+
+  logMarkersLayer.clearLayers();
   logPlacemarks = {};
 
   const isDriver = state.user && state.user.role === 'driver';
@@ -1146,7 +1137,7 @@ async function updateLogisticsMap(orders) {
     bounds.push(coords);
 
     const isFree = !o.driver_id && (!o.driver_name || o.driver_name.trim() === '') && o.status !== 'shipped';
-    const preset = o.status === 'shipped' ? 'islands#darkGreenIcon' : (isFree ? 'islands#orangeIcon' : 'islands#blueIcon');
+    const pinColor = o.status === 'shipped' ? '#16a34a' : (isFree ? '#f59e0b' : '#2563eb');
 
     const mName = (state.models.find(m => m.id === o.model_id) || {}).name || '—';
     const vName = (state.variants.find(v => v.id === o.variant_id) || {}).variant_name || '—';
@@ -1159,59 +1150,41 @@ async function updateLogisticsMap(orders) {
       ? '<br><button onclick="claimDelivery(' + o.id + ')" style="margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:bold;">🙋 Забронировать за собой</button>'
       : '<div style="margin-top:4px;color:#1e40af;font-weight:bold;">🚚 Водитель: ' + (o.driver_name || 'Назначен') + '</div>';
 
-    const pm = new ymaps.Placemark(coords, {
-      iconContent: o.order_number,
-      balloonContentHeader: 'Заказ № ' + o.order_number + (o.delivery_time ? ' (' + o.delivery_time + ')' : ''),
-      balloonContentBody:
-        '<div style="font-size:13px;line-height:1.4;">' +
-        '<b>📍 ' + addrTxt + '</b><br>' +
-        '👤 ' + o.customer_name + (o.customer_phone ? ' (' + o.customer_phone + ')' : '') + '<br>' +
-        '🪑 ' + mName + ' (' + vName + ') — ' + o.qty + ' шт.<br>' +
-        '💰 К получению: <b>' + toCollect + ' ₽</b>' +
-        balloonBtn +
-        '</div>'
-    }, { preset: preset });
+    const popupHtml =
+      '<div style="font-size:13px;line-height:1.4;min-width:200px;">' +
+      '<b>Заказ № ' + o.order_number + (o.delivery_time ? ' (' + o.delivery_time + ')' : '') + '</b><br>' +
+      '<b>📍 ' + addrTxt + '</b><br>' +
+      '👤 ' + o.customer_name + (o.customer_phone ? ' (' + o.customer_phone + ')' : '') + '<br>' +
+      '🪑 ' + mName + ' (' + vName + ') — ' + o.qty + ' шт.<br>' +
+      '💰 К получению: <b>' + toCollect + ' ₽</b>' +
+      balloonBtn +
+      '</div>';
 
-    map.geoObjects.add(pm);
-    logPlacemarks[o.id] = pm;
+    const marker = L.marker(coords, { icon: makePinIcon(pinColor, o.order_number) })
+      .bindPopup(popupHtml)
+      .addTo(logMarkersLayer);
+
+    logPlacemarks[o.id] = marker;
   }
 
   if (bounds.length === 1) {
-    map.setCenter(bounds[0], 14);
+    map.setView(bounds[0], 14);
   } else if (bounds.length > 1) {
-    map.setBounds(ymaps.util.bounds.fromPoints(bounds), { checkZoomRange: true, zoomMargin: 45 });
+    map.fitBounds(bounds, { padding:, maxZoom: 14 });
   } else {
-    map.setCenter([55.7558, 37.6173], 10);
+    map.setView([55.7558, 37.6173], 10);
   }
 }
 
 function focusOrderOnMap(orderId) {
-  const pm = logPlacemarks[orderId];
-  if (!pm || !logMap) {
+  const marker = logPlacemarks[orderId];
+  if (!marker || !logMap) {
     alert('Адрес этого заказа не удалось точно определить на карте — проверьте написание улицы и номера дома.');
     return;
   }
   el('logisticsMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  logMap.setCenter(pm.geometry.getCoordinates(), 15, { duration: 300 }).then(() => { pm.balloon.open(); });
-}
-
-function initYandexSuggestOnce() {
-  if (yandexSuggestInited || !el('oAddrSuggest')) return;
-  try {
-    if (typeof ymaps !== 'undefined' && ymaps.SuggestView) {
-      ymaps.ready(() => {
-        try {
-          const sv = new ymaps.SuggestView('oAddrSuggest', { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 });
-          sv.events.add('select', e => {
-            const val = e.get('item').value;
-            el('oAddrSuggest').value = val;
-            applySelectedAddress(val);
-          });
-          yandexSuggestInited = true;
-        } catch (err) {}
-      });
-    }
-  } catch (e) {}
+  logMap.setView(marker.getLatLng(), 15);
+  marker.openPopup();
 }
 
 function onAddrSuggestInput() {
@@ -1222,11 +1195,14 @@ function onAddrSuggestInput() {
   clearTimeout(suggestDebounce);
   suggestDebounce = setTimeout(async () => {
     try {
-      const searchStr = /москва|московск/i.test(q) ? q : ('Москва, ' + q);
-      const url = 'https://openstreetmap.org' + encodeURIComponent(searchStr);
-      const resp = await fetch(url);
+      const searchStr = /москва|московск|балаших|химк|мытищ|люберц|красногорск|одинцов|подольск/i.test(q) ? q : ('Москва, ' + q);
+      const resp = await fetch(buildSearchUrl(searchStr));
       const items = await resp.json();
-      if (!items || !items.length) { box.classList.add('hidden'); return; }
+      if (!items || !items.length) {
+        box.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:#64748b;">Адрес не найден — попробуйте ввести улицу и номер дома (напр. Преображенская 8)</div>';
+        box.classList.remove('hidden');
+        return;
+      }
 
       box.innerHTML = items.map(it => {
         const a = it.address || {};
@@ -1242,7 +1218,7 @@ function onAddrSuggestInput() {
       }).join('');
       box.classList.remove('hidden');
     } catch (e) {}
-  }, 350);
+  }, 300);
 }
 
 function pickSuggestItem(encoded) {
@@ -1256,30 +1232,8 @@ function pickSuggestItem(encoded) {
   const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
   if (item.lat && item.lon) {
     geoCache[cacheKey] = [item.lat, item.lon];
-    try { localStorage.setItem('mes_geo_cache_v1', JSON.stringify(geoCache)); } catch (e) {}
+    try { localStorage.setItem('mes_geo_cache_v2', JSON.stringify(geoCache)); } catch (e) {}
   }
-}
-
-async function applySelectedAddress(fullStr) {
-  el('addrSuggestDropdown').classList.add('hidden');
-  try {
-    if (typeof ymaps !== 'undefined') {
-      const res = await ymaps.geocode(fullStr, { results: 1 });
-      const obj = res.geoObjects.get(0);
-      if (obj) {
-        const c = obj.geometry.getCoordinates();
-        const localities = obj.getLocalities();
-        const thoroughfares = obj.getThoroughfares();
-        const premise = obj.getPremiseNumber();
-        el('oCity').value = (localities && localities[0]) ? localities[0] : 'Москва';
-        el('oStreet').value = (thoroughfares && thoroughfares[0]) ? thoroughfares[0] : '';
-        el('oHouse').value = premise || '';
-        const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
-        geoCache[cacheKey] = c;
-        try { localStorage.setItem('mes_geo_cache_v1', JSON.stringify(geoCache)); } catch (e) {}
-      }
-    }
-  } catch (e) {}
 }
 
 window.addEventListener('DOMContentLoaded', bootstrap);
