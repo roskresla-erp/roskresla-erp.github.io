@@ -55,7 +55,7 @@ function roleName(r) {
 function fmtDateRu(iso) {
   if (!iso) return '—';
   const p = String(iso).split('-');
-  return p.length === 3 ? (p[2] + '.' + p[1] + '.' + p[0]) : iso;
+    return p.length === 3 ? (p.at(2) + '.' + p.at(1) + '.' + p.at(0)) : iso;
 }
 
 function populateDriversSelect() {
@@ -170,9 +170,9 @@ async function bootstrap() {
       sbFetch('model_variants?order=id'),
       sbFetch('worker_allowed_models')
     ]);
-    const fresh = {
-      workshops: res[0] || [], shifts: res[1] || [], workers: res[2] || [],
-      models: res[3] || [], variants: res[4] || [], allowances: res[5] || []
+        const fresh = {
+      workshops: res.at(0) || [], shifts: res.at(1) || [], workers: res.at(2) || [],
+      models: res.at(3) || [], variants: res.at(4) || [], allowances: res.at(5) || []
     };
     if (applyCatalogData(fresh)) {
       try { localStorage.setItem('mes_catalog_v2', JSON.stringify(fresh)); } catch (e) {}
@@ -838,8 +838,8 @@ function renderCatalogWorkers() {
 async function loadAnalytics() {
   const mStr = el('repMonth').value;
   const parts = mStr.split('-');
-  const yr = Number(parts[0]);
-  const mo = Number(parts[1]);
+    const yr = Number(parts.at(0));
+  const mo = Number(parts.at(1));
   const lastDay = new Date(yr, mo, 0).getDate();
   const dateFrom = mStr + '-01';
   const dateTo = mStr + '-' + String(lastDay).padStart(2, '0');
@@ -1098,7 +1098,7 @@ async function geocodeMoscowOrder(o) {
     const resp = await fetch(buildSearchUrl(rawAddr));
     const arr = await resp.json();
     if (arr && arr.length) {
-      const coords = [parseFloat(arr[0].lat), parseFloat(arr[0].lon)];
+      const coords = [parseFloat(arr.at(0).lat), parseFloat(arr.at(0).lon)];
       geoCache[rawAddr] = coords;
       try { localStorage.setItem('mes_geo_cache_v2', JSON.stringify(geoCache)); } catch (e) {}
       return coords;
@@ -1167,10 +1167,10 @@ async function updateLogisticsMap(orders) {
     logPlacemarks[o.id] = marker;
   }
 
-  if (bounds.length === 1) {
-    map.setView(bounds[0], 14);
+    if (bounds.length === 1) {
+    map.setView(bounds.at(0), 14);
   } else if (bounds.length > 1) {
-    map.fitBounds(bounds, { padding:, maxZoom: 14 });
+    map.fitBounds(bounds, { padding: new Array(2).fill(40), maxZoom: 14 });
   } else {
     map.setView([55.7558, 37.6173], 10);
   }
