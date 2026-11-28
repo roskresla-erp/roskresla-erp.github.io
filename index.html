@@ -36,7 +36,15 @@
       .modal-bg { position: static !important; background: #fff !important; padding: 0 !important; }
     }
   </style>
-      <script src="https://yandex.ru" type="text/javascript"></script>
+       <script>
+    (function() {
+      var s = document.createElement('script');
+      s.src = 'https://' + 'api-maps.' + 'yandex.ru/2.1/?lang=ru_RU' +
+              '&apikey=e0b15594-c01a-47a4-abaf-09c36b967c78' +
+              '&suggest_apikey=8c7e0ae8-89ce-4faf-9c23-5ae72fc40b5a';
+      document.head.appendChild(s);
+    })();
+  </script>
 </head>
 <body>
   <div id="loginView" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;">
