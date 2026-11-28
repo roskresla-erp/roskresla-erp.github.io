@@ -1058,34 +1058,32 @@ async function completeDelivery(orderId, defaultCash) {
   }
 }
 let logMap = null;
-let logMarkersLayer = null;
 let logPlacemarks = {};
 let geoCache = {};
-let suggestDebounce = null;
-try { geoCache = JSON.parse(localStorage.getItem('mes_geo_cache_v2') || '{}'); } catch (e) {}
+let yandexSuggestInited = false;
+try { geoCache = JSON.parse(localStorage.getItem('mes_ymaps_cache_v1') || '{}'); } catch (e) {}
 
 function ensureLogisticsMap() {
-  if (logMap) {
-    setTimeout(() => logMap.invalidateSize(), 100);
-    return logMap;
-  }
-  if (typeof L === 'undefined') {
-    el('logisticsMap').innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">Библиотека карты Leaflet не подключена в index.html!</div>';
-    return null;
-  }
-  logMap = L.map('logisticsMap').setView([55.7558, 37.6173], 10);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '© OpenStreetMap'
-  }).addTo(logMap);
-  logMarkersLayer = L.layerGroup().addTo(logMap);
-  setTimeout(() => logMap.invalidateSize(), 150);
-  return logMap;
-}
-
-function buildSearchUrl(queryText) {
-  const base = 'https://' + 'nominatim.' + 'openstreetmap.org/' + 'search';
-  return base + '?format=json&addressdetails=1&accept-language=ru&limit=7&countrycodes=ru&viewbox=36.7,56.3,38.6,55.0&q=' + encodeURIComponent(queryText);
+  return new Promise(resolve => {
+    if (logMap) {
+      logMap.container.fitToViewport();
+      resolve(logMap);
+      return;
+    }
+    if (typeof ymaps === 'undefined') {
+      el('logisticsMap').innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">Яндекс.Карты не загрузились. Проверьте интернет или настройки HTTP Referer в кабинете Яндекса.</div>';
+      resolve(null);
+      return;
+    }
+    ymaps.ready(() => {
+      logMap = new ymaps.Map('logisticsMap', {
+        center: [55.7558, 37.6173],
+        zoom: 10,
+        controls: ['zoomControl', 'fullscreenControl', 'geolocationControl']
+      });
+      resolve(logMap);
+    });
+  });
 }
 
 async function geocodeMoscowOrder(o) {
@@ -1095,30 +1093,25 @@ async function geocodeMoscowOrder(o) {
   if (geoCache[rawAddr]) return geoCache[rawAddr];
 
   try {
-    const resp = await fetch(buildSearchUrl(rawAddr));
-    const arr = await resp.json();
-    if (arr && arr.length) {
-      const coords = [parseFloat(arr.at(0).lat), parseFloat(arr.at(0).lon)];
-      geoCache[rawAddr] = coords;
-      try { localStorage.setItem('mes_geo_cache_v2', JSON.stringify(geoCache)); } catch (e) {}
-      return coords;
+    if (typeof ymaps !== 'undefined') {
+      const res = await ymaps.geocode(rawAddr, { results: 1, boundedBy: [[55.1, 36.8], [56.2, 38.5]] });
+      const first = res.geoObjects.get(0);
+      if (first) {
+        const coords = first.geometry.getCoordinates();
+        geoCache[rawAddr] = coords;
+        try { localStorage.setItem('mes_ymaps_cache_v1', JSON.stringify(geoCache)); } catch (e) {}
+        return coords;
+      }
     }
   } catch (e) {}
   return null;
 }
 
-function makePinIcon(colorHex, label) {
-  return L.divIcon({
-    className: '',
-    html: '<div style="background:' + colorHex + ';color:#fff;font-weight:700;font-size:11px;padding:3px 7px;border-radius:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);white-space:nowrap;transform:translate(-30%,-50%);">' + label + '</div>'
-  });
-}
-
 async function updateLogisticsMap(orders) {
-  const map = ensureLogisticsMap();
-  if (!map || !logMarkersLayer) return;
+  const map = await ensureLogisticsMap();
+  if (!map) return;
 
-  logMarkersLayer.clearLayers();
+  map.geoObjects.removeAll();
   logPlacemarks = {};
 
   const isDriver = state.user && state.user.role === 'driver';
@@ -1137,7 +1130,7 @@ async function updateLogisticsMap(orders) {
     bounds.push(coords);
 
     const isFree = !o.driver_id && (!o.driver_name || o.driver_name.trim() === '') && o.status !== 'shipped';
-    const pinColor = o.status === 'shipped' ? '#16a34a' : (isFree ? '#f59e0b' : '#2563eb');
+    const preset = o.status === 'shipped' ? 'islands#darkGreenIcon' : (isFree ? 'islands#orangeIcon' : 'islands#blueIcon');
 
     const mName = (state.models.find(m => m.id === o.model_id) || {}).name || '—';
     const vName = (state.variants.find(v => v.id === o.variant_id) || {}).variant_name || '—';
@@ -1150,90 +1143,67 @@ async function updateLogisticsMap(orders) {
       ? '<br><button onclick="claimDelivery(' + o.id + ')" style="margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:bold;">🙋 Забронировать за собой</button>'
       : '<div style="margin-top:4px;color:#1e40af;font-weight:bold;">🚚 Водитель: ' + (o.driver_name || 'Назначен') + '</div>';
 
-    const popupHtml =
-      '<div style="font-size:13px;line-height:1.4;min-width:200px;">' +
-      '<b>Заказ № ' + o.order_number + (o.delivery_time ? ' (' + o.delivery_time + ')' : '') + '</b><br>' +
-      '<b>📍 ' + addrTxt + '</b><br>' +
-      '👤 ' + o.customer_name + (o.customer_phone ? ' (' + o.customer_phone + ')' : '') + '<br>' +
-      '🪑 ' + mName + ' (' + vName + ') — ' + o.qty + ' шт.<br>' +
-      '💰 К получению: <b>' + toCollect + ' ₽</b>' +
-      balloonBtn +
-      '</div>';
+    const pm = new ymaps.Placemark(coords, {
+      iconContent: o.order_number,
+      balloonContentHeader: 'Заказ № ' + o.order_number + (o.delivery_time ? ' (' + o.delivery_time + ')' : ''),
+      balloonContentBody:
+        '<div style="font-size:13px;line-height:1.4;">' +
+        '<b>📍 ' + addrTxt + '</b><br>' +
+        '👤 ' + o.customer_name + (o.customer_phone ? ' (' + o.customer_phone + ')' : '') + '<br>' +
+        '🪑 ' + mName + ' (' + vName + ') — ' + o.qty + ' шт.<br>' +
+        '💰 К получению: <b>' + toCollect + ' ₽</b>' +
+        balloonBtn +
+        '</div>'
+    }, { preset: preset });
 
-    const marker = L.marker(coords, { icon: makePinIcon(pinColor, o.order_number) })
-      .bindPopup(popupHtml)
-      .addTo(logMarkersLayer);
-
-    logPlacemarks[o.id] = marker;
+    map.geoObjects.add(pm);
+    logPlacemarks[o.id] = pm;
   }
 
-    if (bounds.length === 1) {
-    map.setView(bounds.at(0), 14);
+  if (bounds.length === 1) {
+    map.setCenter(bounds.at(0), 14);
   } else if (bounds.length > 1) {
-    map.fitBounds(bounds, { padding: new Array(2).fill(40), maxZoom: 14 });
+    map.setBounds(ymaps.util.bounds.fromPoints(bounds), { checkZoomRange: true, zoomMargin: 45 });
   } else {
-    map.setView([55.7558, 37.6173], 10);
+    map.setCenter([55.7558, 37.6173], 10);
   }
 }
 
 function focusOrderOnMap(orderId) {
-  const marker = logPlacemarks[orderId];
-  if (!marker || !logMap) {
-    alert('Адрес этого заказа не удалось точно определить на карте — проверьте написание улицы и номера дома.');
+  const pm = logPlacemarks[orderId];
+  if (!pm || !logMap) {
+    alert('Адрес этого заказа не удалось определить на карте — проверьте улицу и номер дома.');
     return;
   }
   el('logisticsMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  logMap.setView(marker.getLatLng(), 15);
-  marker.openPopup();
+  logMap.setCenter(pm.geometry.getCoordinates(), 15, { duration: 300 }).then(() => { pm.balloon.open(); });
 }
 
 function onAddrSuggestInput() {
-  const q = el('oAddrSuggest').value.trim();
-  const box = el('addrSuggestDropdown');
-  if (q.length < 3) { box.classList.add('hidden'); return; }
-
-  clearTimeout(suggestDebounce);
-  suggestDebounce = setTimeout(async () => {
+  if (yandexSuggestInited || !el('oAddrSuggest') || typeof ymaps === 'undefined') return;
+  ymaps.ready(() => {
     try {
-      const searchStr = /москва|московск|балаших|химк|мытищ|люберц|красногорск|одинцов|подольск/i.test(q) ? q : ('Москва, ' + q);
-      const resp = await fetch(buildSearchUrl(searchStr));
-      const items = await resp.json();
-      if (!items || !items.length) {
-        box.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:#64748b;">Адрес не найден — попробуйте ввести улицу и номер дома (напр. Преображенская 8)</div>';
-        box.classList.remove('hidden');
-        return;
-      }
-
-      box.innerHTML = items.map(it => {
-        const a = it.address || {};
-        const city = a.city || a.town || a.village || a.state || 'Москва';
-        const road = a.road || a.pedestrian || a.suburb || '';
-        const house = a.house_number || '';
-        const label = [city, road, house ? 'д. ' + house : ''].filter(Boolean).join(', ') || it.display_name;
-        const safeData = encodeURIComponent(JSON.stringify({
-          city: city, road: road, house: house,
-          lat: parseFloat(it.lat), lon: parseFloat(it.lon), label: label
-        }));
-        return '<div onclick="pickSuggestItem(\'' + safeData + '\')" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:13px;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'#fff\'">📍 ' + label + '</div>';
-      }).join('');
-      box.classList.remove('hidden');
-    } catch (e) {}
-  }, 300);
-}
-
-function pickSuggestItem(encoded) {
-  const item = JSON.parse(decodeURIComponent(encoded));
-  el('oAddrSuggest').value = item.label;
-  el('addrSuggestDropdown').classList.add('hidden');
-  el('oCity').value = item.city || 'Москва';
-  el('oStreet').value = item.road || '';
-  el('oHouse').value = item.house || '';
-
-  const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
-  if (item.lat && item.lon) {
-    geoCache[cacheKey] = [item.lat, item.lon];
-    try { localStorage.setItem('mes_geo_cache_v2', JSON.stringify(geoCache)); } catch (e) {}
-  }
+      const sv = new ymaps.SuggestView('oAddrSuggest', { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 });
+      sv.events.add('select', async e => {
+        const fullStr = e.get('item').value;
+        el('oAddrSuggest').value = fullStr;
+        const res = await ymaps.geocode(fullStr, { results: 1 });
+        const obj = res.geoObjects.get(0);
+        if (obj) {
+          const c = obj.geometry.getCoordinates();
+          const loc = obj.getLocalities();
+          const str = obj.getThoroughfares();
+          el('oCity').value = (loc && loc.length) ? loc.at(0) : 'Москва';
+          el('oStreet').value = (str && str.length) ? str.at(0) : '';
+          el('oHouse').value = obj.getPremiseNumber() || '';
+          const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
+          geoCache[cacheKey] = c;
+          try { localStorage.setItem('mes_ymaps_cache_v1', JSON.stringify(geoCache)); } catch (err) {}
+        }
+      });
+      yandexSuggestInited = true;
+    } catch (err) {}
+  });
 }
 
 window.addEventListener('DOMContentLoaded', bootstrap);
