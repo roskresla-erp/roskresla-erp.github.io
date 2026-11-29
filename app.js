@@ -5,7 +5,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_PlxBXL2o1RQttVyIz3YYXA_x5nWq52f';
 let activeChannel = 'yandex';
 let state = {
   user: null, workshops: [], shifts: [], workers: [], models: [], variants: [], allowances: [], tasks: [],
-  materials: [], bom: [], fgStock: [], salesOrders: [],
+  materials: [], bom: [], fgStock: [], salesOrders: [], pieceRates: [],
   modalWorker: null, modalSlot: 1, editingTask: null, editingOrderId: null, pollTimer: null
 };
 
@@ -80,6 +80,16 @@ function applyCatalogData(data) {
   el('catModelSel').innerHTML = mOpts;
   el('oModel').innerHTML = mOpts;
   el('bomModel').innerHTML = mOpts;
+    if (el('prWorkshop')) el('prWorkshop').innerHTML = wOpts;
+  if (el('prModel')) {
+    el('prModel').innerHTML = mOpts;
+    onPrModelChange();
+  }
+  if (el('prWorker')) {
+    const wList = state.workers.filter(w => w.role === 'worker');
+    el('prWorker').innerHTML = '<option value="">Все мастера цеха</option>' +
+      wList.map(w => '<option value="' + w.id + '">' + w.name + '</option>').join('');
+  }
   populateDriversSelect();
   onOrderModelChange(); onBomModelChange();
   return true;
@@ -123,6 +133,7 @@ function enterAppAs(found) {
   startDriverGeoTracking();
   if (found.workshop_id) el('selWorkshop').value = found.workshop_id;
   if (isStaffManager(found)) renderCatalogWorkers();
+    if (isStaffManager(found)) loadPieceRates();
 
   if (isDriver) {
     switchTab('logistics');
@@ -141,7 +152,7 @@ function enterAppAs(found) {
 
 async function bootstrap() {
   el('selDate').value = new Date().toISOString().slice(0, 10);
-  el('repMonth').value = new Date().toISOString().slice(0, 7);
+    setReportPeriodPreset('month', true);
   const loginBtn = el('btnLogin');
   el('loginErr').innerText = '';
 
@@ -933,37 +944,151 @@ function renderCatalogWorkers() {
   }).join('');
 }
 
-async function loadAnalytics() {
-  const mStr = el('repMonth').value;
-  const parts = mStr.split('-');
-    const yr = Number(parts.at(0));
+function setReportPeriodPreset(preset, skipLoad) {
+  const now = new Date();
+  const baseVal = (el('repDateFrom') && el('repDateFrom').value) ? el('repDateFrom').value : now.toISOString().slice(0, 10);
+  const parts = baseVal.split('-');
+  const yr = Number(parts.at(0));
   const mo = Number(parts.at(1));
+  const ym = String(yr) + '-' + String(mo).padStart(2, '0');
   const lastDay = new Date(yr, mo, 0).getDate();
-  const dateFrom = mStr + '-01';
-  const dateTo = mStr + '-' + String(lastDay).padStart(2, '0');
+
+  let dFrom = ym + '-01';
+  let dTo = ym + '-' + String(lastDay).padStart(2, '0');
+
+  if (preset === 'today') {
+    const todayIso = now.toISOString().slice(0, 10);
+    dFrom = todayIso;
+    dTo = todayIso;
+  } else if (preset === 'p1') {
+    dFrom = ym + '-01';
+    dTo = ym + '-15';
+  } else if (preset === 'p2') {
+    dFrom = ym + '-16';
+    dTo = ym + '-' + String(lastDay).padStart(2, '0');
+  }
+
+  if (el('repDateFrom')) el('repDateFrom').value = dFrom;
+  if (el('repDateTo')) el('repDateTo').value = dTo;
+  if (!skipLoad) loadAnalytics();
+}
+
+function getTaskPieceRate(t, workerObj) {
+  const wId = Number(t.worker_id);
+  const wsId = Number(t.workshop_id || (workerObj ? workerObj.workshop_id : 0));
+  const mId = Number(t.model_id);
+  const vId = Number(t.variant_id);
+
+  const candidates = (state.pieceRates || []).filter(r =>
+    Number(r.model_id) === mId &&
+    (!r.workshop_id || Number(r.workshop_id) === wsId) &&
+    (!r.variant_id || Number(r.variant_id) === vId) &&
+    (!r.worker_id || Number(r.worker_id) === wId)
+  );
+  if (!candidates.length) return 0;
+
+  candidates.sort((a, b) => {
+    const scoreA = (a.worker_id ? 4 : 0) + (a.variant_id ? 2 : 0) + (a.workshop_id ? 1 : 0);
+    const scoreB = (b.worker_id ? 4 : 0) + (b.variant_id ? 2 : 0) + (b.workshop_id ? 1 : 0);
+    return scoreB - scoreA;
+  });
+  return Number(candidates.at(0).rate_rub || 0);
+}
+
+async function loadAnalytics() {
+  const dateFrom = el('repDateFrom').value || new Date().toISOString().slice(0, 10);
+  const dateTo = el('repDateTo').value || dateFrom;
 
   const isWorker = !isStaffManager(state.user);
   let url = 'tasks?work_date=gte.' + dateFrom + '&work_date=lte.' + dateTo + '&status=eq.active';
   if (isWorker) url += '&worker_id=eq.' + state.user.id;
-  const mTasks = await sbFetch(url) || [];
+
+  const [mTasks, rates] = await Promise.all([
+    sbFetch(url),
+    sbFetch('piece_rates?order=id')
+  ]);
+  const tasksList = mTasks || [];
+  state.pieceRates = rates || [];
 
   const visibleWorkers = isWorker
     ? state.workers.filter(w => w.id === state.user.id)
     : state.workers.filter(w => w.role === 'worker');
 
+  let grandAccRub = 0;
+  let grandPendingRub = 0;
+
   el('repWorkersBody').innerHTML = visibleWorkers.map(w => {
-    const wt = mTasks.filter(t => t.worker_id === w.id);
-    const p = wt.reduce((s, t) => s + t.plan_qty, 0);
-    const a = wt.reduce((s, t) => s + t.accepted_qty, 0);
-    return '<tr><td><b>' + w.name + '</b></td><td class="tc"><b>' + p + '</b></td><td class="tc" style="color:#15803d;"><b>' + a + '</b></td></tr>';
-  }).join('');
+    const wt = tasksList.filter(t => Number(t.worker_id) === Number(w.id));
+    let p = 0, d = 0, a = 0, accRub = 0, pendingRub = 0;
+
+    wt.forEach(t => {
+      const rate = getTaskPieceRate(t, w);
+      const planQ = Number(t.plan_qty || 0);
+      const doneQ = Number(t.done_qty || 0);
+      const accQ = Number(t.accepted_qty || 0);
+      const unacceptedDone = Math.max(0, doneQ - accQ);
+
+      p += planQ;
+      d += doneQ;
+      a += accQ;
+      accRub += accQ * rate;
+      pendingRub += unacceptedDone * rate;
+    });
+
+    grandAccRub += accRub;
+    grandPendingRub += pendingRub;
+
+    const pendingTxt = pendingRub > 0
+      ? '<div style="font-size:11px;color:#0369a1;">(+' + pendingRub.toLocaleString('ru-RU') + ' ₽ ждёт ОТК)</div>'
+      : '';
+
+    return '<tr>' +
+      '<td><b>' + w.name + '</b></td>' +
+      '<td class="tc">' + p + '</td>' +
+      '<td class="tc" style="color:#0369a1;"><b>' + d + '</b></td>' +
+      '<td class="tc" style="color:#15803d;"><b>' + a + '</b></td>' +
+      '<td class="tr"><b style="color:#15803d;font-size:14px;">' + accRub.toLocaleString('ru-RU') + ' ₽</b>' + pendingTxt + '</td>' +
+    '</tr>';
+  }).join('') + (visibleWorkers.length > 1
+    ? '<tr style="background:#f8fafc;border-top:2px solid #cbd5e1;">' +
+        '<td colspan="4"><b>ИТОГО ПО ЦЕХУ ЗА ПЕРИОД:</b></td>' +
+        '<td class="tr"><b style="color:#15803d;font-size:15px;">' + grandAccRub.toLocaleString('ru-RU') + ' ₽</b>' +
+        (grandPendingRub > 0 ? '<div style="font-size:11px;color:#0369a1;">(+' + grandPendingRub.toLocaleString('ru-RU') + ' ₽ ждёт ОТК)</div>' : '') +
+        '</td>' +
+      '</tr>'
+    : '');
+
+  const detailBox = el('repWorkerDetailBox');
+  if (detailBox) {
+    if (isWorker && visibleWorkers.length === 1) {
+      const me = visibleWorkers.at(0);
+      const byModel = {};
+      tasksList.forEach(t => {
+        const rate = getTaskPieceRate(t, me);
+        const mName = (state.models.find(m => m.id === t.model_id) || {}).name || '—';
+        const key = mName + '_' + rate;
+        if (!byModel[key]) byModel[key] = { name: mName, rate: rate, done: 0, acc: 0 };
+        byModel[key].done += Number(t.done_qty || 0);
+        byModel[key].acc += Number(t.accepted_qty || 0);
+      });
+      const rows = Object.values(byModel);
+      detailBox.innerHTML = rows.length
+        ? '<h4 style="margin:10px 0 6px;font-size:13px;color:#334155;">Детализация моего заработка по моделям:</h4>' +
+          '<table><thead><tr><th>Модель кресла</th><th class="tc">Тариф</th><th class="tc">Выполн.</th><th class="tc">Принято ОТК</th><th class="tr">Сумма (₽)</th></tr></thead><tbody>' +
+          rows.map(r => '<tr><td><b>' + r.name + '</b></td><td class="tc">' + r.rate + ' ₽</td><td class="tc">' + r.done + '</td><td class="tc" style="color:#15803d;"><b>' + r.acc + '</b></td><td class="tr"><b>' + (r.acc * r.rate).toLocaleString('ru-RU') + ' ₽</b></td></tr>').join('') +
+          '</tbody></table>'
+        : '<div style="font-size:12px;color:#64748b;">За выбранный период выполненных заданий нет.</div>';
+    } else {
+      detailBox.innerHTML = '';
+    }
+  }
 
   const abcCard = el('repAbcBody') ? el('repAbcBody').closest('.card') : null;
   if (abcCard) abcCard.classList.toggle('hidden', isWorker);
   if (isWorker) return;
 
   const abcMap = {}; let totAcc = 0;
-  mTasks.forEach(t => {
+  tasksList.forEach(t => {
     const k = t.model_id + '_' + t.variant_id;
     if (!abcMap[k]) abcMap[k] = {
       model: (state.models.find(m => m.id === t.model_id) || {}).name || '—',
@@ -1013,6 +1138,62 @@ async function loadAnalytics() {
     '<tr><td><b>' + r.model + '</b></td><td>' + r.mat + '</td><td class="tc">' + r.w1 + '</td><td class="tc">' + r.avg3 + '</td><td class="tc">' + r.trend + '</td><td class="tc" style="background:#dbeafe;font-weight:700;">' + r.fc + '</td><td class="tc">' + r.next + '</td><td class="tc" style="color:#b91c1c;font-weight:700;">' + r.toPlan + '</td></tr>'
   ).join('');
 }
+function onPrModelChange() {
+  if (!el('prModel') || !el('prVariant')) return;
+  const mId = Number(el('prModel').value);
+  const vs = state.variants.filter(v => v.model_id === mId);
+  el('prVariant').innerHTML = '<option value="">Все варианты обивки/спинки</option>' +
+    vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
+}
+
+async function loadPieceRates() {
+  if (!el('prRatesBody')) return;
+  try {
+    state.pieceRates = await sbFetch('piece_rates?order=workshop_id,model_id,id') || [];
+    el('prRatesBody').innerHTML = state.pieceRates.map(r => {
+      const wsName = r.workshop_id ? ((state.workshops.find(w => w.id === r.workshop_id) || {}).name || '—') : 'Все цеха';
+      const mName = (state.models.find(m => m.id === r.model_id) || {}).name || '—';
+      const vName = r.variant_id ? ((state.variants.find(v => v.id === r.variant_id) || {}).variant_name || '') : '';
+      const wName = r.worker_id ? ((state.workers.find(w => w.id === r.worker_id) || {}).name || '') : '';
+      const extra = [vName, wName].filter(Boolean).join(' • ') || 'Базовый тариф';
+      return '<tr><td>' + wsName + '</td><td><b>' + mName + '</b></td><td style="font-size:12px;color:#475569;">' + extra + '</td><td class="tr"><b>' + Number(r.rate_rub).toLocaleString('ru-RU') + ' ₽</b></td><td class="tc"><button class="btn btn-red" style="padding:2px 6px;font-size:11px;" onclick="delPieceRate(' + r.id + ')">✕</button></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="tc" style="color:#64748b;">Тарифы не заданы</td></tr>';
+  } catch (e) { console.error(e); }
+}
+
+async function savePieceRate() {
+  const wsId = el('prWorkshop').value ? Number(el('prWorkshop').value) : null;
+  const mId = Number(el('prModel').value);
+  const vId = el('prVariant').value ? Number(el('prVariant').value) : null;
+  const wId = el('prWorker').value ? Number(el('prWorker').value) : null;
+  const rate = Number(el('prRateInp').value);
+  if (!mId || rate < 0) return;
+
+  try {
+    const existing = state.pieceRates.find(r =>
+      Number(r.workshop_id || 0) === Number(wsId || 0) &&
+      Number(r.model_id) === mId &&
+      Number(r.variant_id || 0) === Number(vId || 0) &&
+      Number(r.worker_id || 0) === Number(wId || 0)
+    );
+    if (existing) {
+      await sbFetch('piece_rates?id=eq.' + existing.id, { method: 'PATCH', body: JSON.stringify({ rate_rub: rate }) });
+    } else {
+      await sbFetch('piece_rates', {
+        method: 'POST',
+        body: JSON.stringify({ workshop_id: wsId, model_id: mId, variant_id: vId, worker_id: wId, rate_rub: rate })
+      });
+    }
+    el('prRateInp').value = '';
+    loadPieceRates();
+  } catch (err) { alert('Ошибка сохранения тарифа: ' + err.message); }
+}
+
+async function delPieceRate(id) {
+  await sbFetch('piece_rates?id=eq.' + id, { method: 'DELETE' });
+  loadPieceRates();
+}
+
 const DEFAULT_WAREHOUSE_ADDR = 'Москва, Колодезный пер., 2А, стр. 1, 107076';
 let routeStartMode = 'warehouse';
 let selectedRouteOrderIds = new Set();
