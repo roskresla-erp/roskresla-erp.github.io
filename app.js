@@ -1099,14 +1099,14 @@ async function loadAnalytics() {
   });
   const sortedAbc = Object.values(abcMap).sort((a, b) => (b.acc - a.acc) || (b.plan - a.plan));
   const basis = totAcc > 0 ? totAcc : sortedAbc.reduce((s, x) => s + x.plan, 0);
-  let cum = 0;
+    let cum = 0;
   el('repAbcBody').innerHTML = sortedAbc.map(it => {
     const v = totAcc > 0 ? it.acc : it.plan;
     const share = basis > 0 ? v / basis : 0;
     const prev = cum; cum += share;
     const grp = v === 0 ? 'C' : (prev < 0.80 ? 'A' : (prev < 0.95 ? 'B' : 'C'));
     const rowBg = grp === 'A' ? '#dcfce7' : (grp === 'B' ? '#fef9c3' : '#fff');
-    return '<tr style="background:' + rowBg + ';"><td><b>' + it.model + '</b></td><td>' + it.mat + '</td><td class="tc">' + it.plan + '</td><td class="tc" style="color:#15803d;"><b>' + it.acc + '</b></td><td class="tc">' + (share * 100).toFixed(1) + '%</td><td class="tc"><b>' + grp + '</b></td></tr>';
+    return '<tr style="background:' + rowBg + ';"><td><b>' + it.model + '</b></td><td>' + it.mat + '</td><td class="tc">' + it.plan + '</td><td class="tc" style="color:#15803d;"><b>' + it.acc + '</b></td><td class="tc">' + (share * 100).toFixed(1) + '%</td><td class="tc" style="color:#64748b;">' + (cum * 100).toFixed(1) + '%</td><td class="tc"><b>' + grp + '</b></td></tr>';
   }).join('');
 
   const today = new Date();
