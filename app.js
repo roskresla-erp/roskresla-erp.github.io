@@ -1413,27 +1413,82 @@ function focusOrderOnMap(orderId) {
   logMap.setCenter(pm.geometry.getCoordinates(), 15, { duration: 300 }).then(() => { pm.balloon.open(); });
 }
 
+async function fillDeliveryFieldsFromAddress(fullStr) {
+  const cleanStr = String(fullStr || '').trim();
+  if (!cleanStr || typeof ymaps === 'undefined') return;
+
+  try {
+    const res = await ymaps.geocode(cleanStr, { results: 1, boundedBy: [[55.1, 36.8], [56.2, 38.5]] });
+    const obj = res.geoObjects.get(0);
+    if (!obj) return;
+
+    const coords = obj.geometry.getCoordinates();
+    const meta = obj.properties.get('metaDataProperty.GeocoderMetaData.Address');
+    const comps = (meta && Array.isArray(meta.Components)) ? meta.Components : [];
+
+    let city = '';
+    let street = '';
+    let houseFull = '';
+
+    comps.forEach(c => {
+      if (c.kind === 'locality') city = c.name;
+      if (!city && c.kind === 'province' && /москва|санкт-петербург/i.test(c.name)) city = c.name;
+      if (c.kind === 'street' || c.kind === 'district') {
+        if (!street || c.kind === 'street') street = c.name;
+      }
+      if (c.kind === 'house') houseFull = c.name;
+    });
+
+    if (!city) {
+      const loc = obj.getLocalities();
+      city = (loc && loc.length) ? loc.at(0) : 'Москва';
+    }
+    if (!street) {
+      const str = obj.getThoroughfares();
+      street = (str && str.length) ? str.at(0) : '';
+    }
+    if (!houseFull) {
+      houseFull = obj.getPremiseNumber() || '';
+    }
+
+    // Разделяем номер дома и корпус/строение, если они вместе (например "2А, стр. 1" или "12к2")
+    let houseNum = houseFull;
+    let bldgNum = '';
+    const bldgMatch = houseFull.match(/^([^,кКсС]+?)(?:[\s,]*(?:корп\.?|к\.?|стр\.?|с\.?)\s*(.+))$/i);
+    if (bldgMatch) {
+      houseNum = bldgMatch.at(1).trim();
+      bldgNum = bldgMatch.at(2).trim();
+    }
+
+    el('oCity').value = city || 'Москва';
+    el('oStreet').value = street;
+    el('oHouse').value = houseNum;
+    if (bldgNum && !el('oBldg').value) el('oBldg').value = bldgNum;
+
+    const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
+    geoCache[cacheKey] = coords;
+    try { localStorage.setItem('mes_ymaps_cache_v1', JSON.stringify(geoCache)); } catch (err) {}
+  } catch (err) {
+    console.error('Ошибка разбора адреса:', err);
+  }
+}
+
+function onAddrSuggestCommit() {
+  const val = el('oAddrSuggest') ? el('oAddrSuggest').value.trim() : '';
+  if (val.length >= 4) {
+    ymaps.ready(() => fillDeliveryFieldsFromAddress(val));
+  }
+}
+
 function onAddrSuggestInput() {
   if (yandexSuggestInited || !el('oAddrSuggest') || typeof ymaps === 'undefined') return;
   ymaps.ready(() => {
     try {
       const sv = new ymaps.SuggestView('oAddrSuggest', { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 });
-      sv.events.add('select', async e => {
+      sv.events.add('select', e => {
         const fullStr = e.get('item').value;
         el('oAddrSuggest').value = fullStr;
-        const res = await ymaps.geocode(fullStr, { results: 1 });
-        const obj = res.geoObjects.get(0);
-        if (obj) {
-          const c = obj.geometry.getCoordinates();
-          const loc = obj.getLocalities();
-          const str = obj.getThoroughfares();
-          el('oCity').value = (loc && loc.length) ? loc.at(0) : 'Москва';
-          el('oStreet').value = (str && str.length) ? str.at(0) : '';
-          el('oHouse').value = obj.getPremiseNumber() || '';
-          const cacheKey = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д. ' + el('oHouse').value : ''].filter(Boolean).join(', ');
-          geoCache[cacheKey] = c;
-          try { localStorage.setItem('mes_ymaps_cache_v1', JSON.stringify(geoCache)); } catch (err) {}
-        }
+        fillDeliveryFieldsFromAddress(fullStr);
       });
       yandexSuggestInited = true;
     } catch (err) {}
