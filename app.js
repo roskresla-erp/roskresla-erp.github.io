@@ -119,7 +119,8 @@ function enterAppAs(found) {
 
   const wsBlock = el('selWorkshop').parentElement;
   if (wsBlock) wsBlock.style.display = isWorker ? 'none' : '';
-
+  
+  startDriverGeoTracking();
   if (found.workshop_id) el('selWorkshop').value = found.workshop_id;
   if (isStaffManager(found)) renderCatalogWorkers();
 
@@ -915,10 +916,106 @@ async function loadAnalytics() {
     '<tr><td><b>' + r.model + '</b></td><td>' + r.mat + '</td><td class="tc">' + r.w1 + '</td><td class="tc">' + r.avg3 + '</td><td class="tc">' + r.trend + '</td><td class="tc" style="background:#dbeafe;font-weight:700;">' + r.fc + '</td><td class="tc">' + r.next + '</td><td class="tc" style="color:#b91c1c;font-weight:700;">' + r.toPlan + '</td></tr>'
   ).join('');
 }
+const DEFAULT_WAREHOUSE_ADDR = 'Москва, Колодезный пер., 2А, стр. 1, 107076';
+let routeStartMode = 'warehouse';
+let selectedRouteOrderIds = new Set();
+let lastLogisticsOrders = [];
+let lastRouteWaypoints = [];
+let geoWatchTimer = null;
+
+function getWarehouseAddr() {
+  try {
+    return localStorage.getItem('mes_warehouse_addr') || DEFAULT_WAREHOUSE_ADDR;
+  } catch (e) { return DEFAULT_WAREHOUSE_ADDR; }
+}
+
+function editWarehouseAddress() {
+  const cur = getWarehouseAddr();
+  const next = prompt('Укажите адрес склада для старта маршрутов:', cur);
+  if (next && next.trim()) {
+    try { localStorage.setItem('mes_warehouse_addr', next.trim()); } catch (e) {}
+    alert('✅ Новый адрес склада сохранён: ' + next.trim());
+    loadLogistics();
+  }
+}
+
+function setRouteStartMode(mode) {
+  routeStartMode = mode;
+  if (el('btnStartWarehouse')) el('btnStartWarehouse').className = (mode === 'warehouse') ? 'btn btn-primary' : 'btn btn-light';
+  if (el('btnStartMe')) el('btnStartMe').className = (mode === 'me') ? 'btn btn-primary' : 'btn btn-light';
+  if (mode === 'me') {
+    requestAndSaveCurrentGeo(true);
+  }
+}
+
+function requestAndSaveCurrentGeo(showAlertOnFail) {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) {
+      if (showAlertOnFail) alert('Ваш браузер не поддерживает геолокацию.');
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const coords = [pos.coords.latitude, pos.coords.longitude];
+      if (state.user) {
+        state.user.last_lat = coords.at(0);
+        state.user.last_lng = coords.at(1);
+        state.user.last_geo_at = new Date().toISOString();
+        try {
+          await sbFetch('workers?id=eq.' + state.user.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              last_lat: coords.at(0),
+              last_lng: coords.at(1),
+              last_geo_at: state.user.last_geo_at
+            })
+          });
+        } catch (e) {}
+      }
+      resolve(coords);
+    }, err => {
+      if (showAlertOnFail) {
+        alert('⚠️ Не удалось получить ваше местоположение!\nРазрешите доступ к геолокации в настройках браузера/телефона и попробуйте снова.');
+      }
+      resolve(null);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+  });
+}
+
+function startDriverGeoTracking() {
+  if (!state.user) return;
+  if (state.user.role === 'driver') {
+    requestAndSaveCurrentGeo(false);
+    if (geoWatchTimer) clearInterval(geoWatchTimer);
+    geoWatchTimer = setInterval(() => {
+      if (state.user && state.user.role === 'driver') requestAndSaveCurrentGeo(false);
+    }, 30000);
+  }
+}
+
+function toggleOrderRouteCheck(orderId, checked) {
+  if (checked) selectedRouteOrderIds.add(Number(orderId));
+  else selectedRouteOrderIds.delete(Number(orderId));
+}
+
+function selectOrdersForRoute(mode) {
+  selectedRouteOrderIds.clear();
+  const isDriver = state.user && state.user.role === 'driver';
+  lastLogisticsOrders.forEach(o => {
+    if (o.status === 'shipped' || o.status === 'cancelled') return;
+    const isMine = isDriver
+      ? Number(o.driver_id) === Number(state.user.id)
+      : Boolean(o.driver_id || (o.driver_name && o.driver_name.trim() !== ''));
+    if (mode === 'my' && isMine) selectedRouteOrderIds.add(Number(o.id));
+    if (mode === 'all') selectedRouteOrderIds.add(Number(o.id));
+  });
+  renderLogisticsGrids(lastLogisticsOrders);
+}
 function shiftLogDate(days) {
   const d = new Date(el('logDate').value || new Date().toISOString().slice(0, 10));
   d.setDate(d.getDate() + days);
   el('logDate').value = d.toISOString().slice(0, 10);
+  selectedRouteOrderIds.clear();
   loadLogistics();
 }
 
@@ -926,13 +1023,32 @@ async function loadLogistics() {
   const d = el('logDate').value || new Date().toISOString().slice(0, 10);
   el('logDate').value = d;
   try {
-    const [orders, fg] = await Promise.all([
+    const reqs = [
       sbFetch('sales_orders?delivery_date=eq.' + d + '&status=neq.cancelled&order=delivery_time,id'),
       sbFetch('finished_goods_stock')
-    ]);
-    state.fgStock = fg || [];
-    renderLogisticsGrids(orders || []);
-    updateLogisticsMap(orders || []);
+    ];
+    if (isStaffManager(state.user)) {
+      reqs.push(sbFetch('workers?is_active=eq.true&role=eq.driver&order=name'));
+    }
+    const res = await Promise.all(reqs);
+    const orders = res.at(0) || [];
+    state.fgStock = res.at(1) || [];
+    const freshDrivers = res.at(2) || [];
+
+    if (selectedRouteOrderIds.size === 0) {
+      const isDriver = state.user && state.user.role === 'driver';
+      orders.forEach(o => {
+        if (o.status === 'shipped') return;
+        const isMine = isDriver
+          ? Number(o.driver_id) === Number(state.user.id)
+          : Boolean(o.driver_id || (o.driver_name && o.driver_name.trim() !== ''));
+        if (isMine) selectedRouteOrderIds.add(Number(o.id));
+      });
+    }
+
+    lastLogisticsOrders = orders;
+    renderLogisticsGrids(orders);
+    updateLogisticsMap(orders, freshDrivers);
   } catch (err) { console.error(err); }
 }
 
@@ -966,6 +1082,12 @@ function renderLogisticsGrids(orders) {
         ? '<span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">📦 Готово на складе</span>'
         : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">⏳ Ещё в цеху</span>');
 
+    const isChecked = selectedRouteOrderIds.has(Number(o.id)) ? 'checked' : '';
+    const routeCheckHtml = o.status !== 'shipped'
+      ? '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#1e40af;cursor:pointer;background:#eff6ff;padding:3px 8px;border-radius:6px;border:1px solid #bfdbfe;">' +
+        '<input type="checkbox" ' + isChecked + ' onchange="toggleOrderRouteCheck(' + o.id + ',this.checked)"> В маршрут</label>'
+      : '';
+
     const navBase = 'https://' + 'yandex.ru/' + 'maps/?text=';
     const navQuery = encodeURIComponent([o.city || 'Москва', o.street, o.house].filter(Boolean).join(', '));
     let actionHtml = '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">' +
@@ -984,8 +1106,9 @@ function renderLogisticsGrids(orders) {
       : '';
 
     return '<div class="card" style="padding:14px;border-left:4px solid ' + (mode === 'free' ? '#f59e0b' : (o.status === 'shipped' ? '#16a34a' : '#2563eb')) + ';">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-        '<b>Заказ № ' + o.order_number + (o.delivery_time ? ' • 🕒 ' + o.delivery_time : '') + '</b>' + stockBadge +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">' +
+        '<b>Заказ № ' + o.order_number + (o.delivery_time ? ' • 🕒 ' + o.delivery_time : '') + '</b>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' + routeCheckHtml + stockBadge + '</div>' +
       '</div>' +
       drvLine +
       '<div style="font-size:14px;font-weight:700;margin-bottom:4px;">📍 ' + fullAddr + '</div>' +
@@ -1025,6 +1148,7 @@ async function claimDelivery(orderId) {
         p_driver_name: state.user.name
       })
     });
+    selectedRouteOrderIds.add(Number(orderId));
     alert('✅ Адрес успешно закреплён за вами!');
     loadLogistics();
   } catch (err) {
@@ -1051,6 +1175,7 @@ async function completeDelivery(orderId, defaultCash) {
         cash_expenses: Number(expStr) || 0
       })
     });
+    selectedRouteOrderIds.delete(Number(orderId));
     alert('✅ Доставка закрыта, оплата сохранена!');
     loadLogistics();
   } catch (err) {
@@ -1059,6 +1184,7 @@ async function completeDelivery(orderId, defaultCash) {
 }
 let logMap = null;
 let logPlacemarks = {};
+let activeMultiRoute = null;
 let geoCache = {};
 let yandexSuggestInited = false;
 try { geoCache = JSON.parse(localStorage.getItem('mes_ymaps_cache_v1') || '{}'); } catch (e) {}
@@ -1071,7 +1197,7 @@ function ensureLogisticsMap() {
       return;
     }
     if (typeof ymaps === 'undefined') {
-      el('logisticsMap').innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">Яндекс.Карты не загрузились. Проверьте интернет или настройки HTTP Referer в кабинете Яндекса.</div>';
+      el('logisticsMap').innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;">Яндекс.Карты не загрузились.</div>';
       resolve(null);
       return;
     }
@@ -1086,12 +1212,9 @@ function ensureLogisticsMap() {
   });
 }
 
-async function geocodeMoscowOrder(o) {
-  const city = (o.city && o.city.trim()) ? o.city.trim() : 'Москва';
-  const rawAddr = [city, o.street, o.house ? 'д. ' + o.house : ''].filter(Boolean).join(', ');
-  if (!o.street && !o.house) return null;
+async function geocodeAddressStr(rawAddr) {
+  if (!rawAddr) return null;
   if (geoCache[rawAddr]) return geoCache[rawAddr];
-
   try {
     if (typeof ymaps !== 'undefined') {
       const res = await ymaps.geocode(rawAddr, { results: 1, boundedBy: [[55.1, 36.8], [56.2, 38.5]] });
@@ -1107,12 +1230,51 @@ async function geocodeMoscowOrder(o) {
   return null;
 }
 
-async function updateLogisticsMap(orders) {
+async function geocodeMoscowOrder(o) {
+  const city = (o.city && o.city.trim()) ? o.city.trim() : 'Москва';
+  const rawAddr = [city, o.street, o.house ? 'д. ' + o.house : ''].filter(Boolean).join(', ');
+  if (!o.street && !o.house) return null;
+  return geocodeAddressStr(rawAddr);
+}
+
+async function updateLogisticsMap(orders, freshDrivers) {
   const map = await ensureLogisticsMap();
   if (!map) return;
 
   map.geoObjects.removeAll();
+  if (activeMultiRoute) map.geoObjects.add(activeMultiRoute);
   logPlacemarks = {};
+
+  const bounds = [];
+
+  const whAddr = getWarehouseAddr();
+  const whCoords = await geocodeAddressStr(whAddr);
+  if (whCoords) {
+    bounds.push(whCoords);
+    const whPm = new ymaps.Placemark(whCoords, {
+      iconContent: '🏭 Склад',
+      balloonContentHeader: 'Склад ROSKRESLA',
+      balloonContentBody: '<b>' + whAddr + '</b>'
+    }, { preset: 'islands#blackStretchyIcon' });
+    map.geoObjects.add(whPm);
+  }
+
+  if (isStaffManager(state.user) && freshDrivers && freshDrivers.length) {
+    freshDrivers.forEach(drv => {
+      if (drv.last_lat && drv.last_lng) {
+        const dCoords = [Number(drv.last_lat), Number(drv.last_lng)];
+        bounds.push(dCoords);
+        const minsAgo = drv.last_geo_at ? Math.max(0, Math.round((Date.now() - new Date(drv.last_geo_at).getTime()) / 60000)) : null;
+        const timeTxt = minsAgo !== null ? (minsAgo === 0 ? 'только что' : (minsAgo + ' мин. назад')) : '—';
+        const dPm = new ymaps.Placemark(dCoords, {
+          iconContent: '🚚 ' + drv.name,
+          balloonContentHeader: 'Водитель: ' + drv.name,
+          balloonContentBody: '📡 GPS сигнал: <b>' + timeTxt + '</b>'
+        }, { preset: 'islands#violetStretchyIcon' });
+        map.geoObjects.add(dPm);
+      }
+    });
+  }
 
   const isDriver = state.user && state.user.role === 'driver';
   const visibleOrders = orders.filter(o => {
@@ -1123,7 +1285,6 @@ async function updateLogisticsMap(orders) {
     return isMine || isFree;
   });
 
-  const bounds = [];
   for (const o of visibleOrders) {
     const coords = await geocodeMoscowOrder(o);
     if (!coords) continue;
@@ -1160,13 +1321,86 @@ async function updateLogisticsMap(orders) {
     logPlacemarks[o.id] = pm;
   }
 
-  if (bounds.length === 1) {
-    map.setCenter(bounds.at(0), 14);
-  } else if (bounds.length > 1) {
-    map.setBounds(ymaps.util.bounds.fromPoints(bounds), { checkZoomRange: true, zoomMargin: 45 });
-  } else {
-    map.setCenter([55.7558, 37.6173], 10);
+  if (!activeMultiRoute) {
+    if (bounds.length === 1) {
+      map.setCenter(bounds.at(0), 14);
+    } else if (bounds.length > 1) {
+      map.setBounds(ymaps.util.bounds.fromPoints(bounds), { checkZoomRange: true, zoomMargin: 45 });
+    } else {
+      map.setCenter([55.7558, 37.6173], 10);
+    }
   }
+}
+
+async function buildLogisticsRoute() {
+  const map = await ensureLogisticsMap();
+  if (!map) return;
+
+  const myGps = await requestAndSaveCurrentGeo(routeStartMode === 'me');
+
+  let startPoint = null;
+  if (routeStartMode === 'me') {
+    if (!myGps) return;
+    startPoint = myGps;
+  } else {
+    startPoint = await geocodeAddressStr(getWarehouseAddr());
+    if (!startPoint) {
+      alert('Не удалось определить координаты склада: ' + getWarehouseAddr());
+      return;
+    }
+  }
+
+  const chosenOrders = lastLogisticsOrders.filter(o => selectedRouteOrderIds.has(Number(o.id)) && o.status !== 'shipped');
+  if (!chosenOrders.length) {
+    alert('Отметьте галочкой «☑️ В маршрут» хотя бы один заказ для построения маршрута.');
+    return;
+  }
+
+  const waypoints = [startPoint];
+  for (const o of chosenOrders) {
+    const c = await geocodeMoscowOrder(o);
+    if (c) waypoints.push(c);
+  }
+
+  if (waypoints.length < 2) {
+    alert('Не удалось определить координаты выбранных адресов доставки.');
+    return;
+  }
+
+  lastRouteWaypoints = waypoints;
+  if (activeMultiRoute) {
+    map.geoObjects.remove(activeMultiRoute);
+    activeMultiRoute = null;
+  }
+
+  activeMultiRoute = new ymaps.multiRouter.MultiRoute({
+    referencePoints: waypoints,
+    params: { routingMode: 'auto', avoidTrafficJams: true }
+  }, {
+    boundsAutoApply: true,
+    routeActiveStrokeWidth: 5,
+    routeActiveStrokeColor: '#2563eb'
+  });
+
+  activeMultiRoute.model.events.add('requestsuccess', () => {
+    const activeRoute = activeMultiRoute.getActiveRoute();
+    if (activeRoute && el('routeStatsBadge')) {
+      const dist = activeRoute.properties.get('distance').text;
+      const dur = activeRoute.properties.get('durationInTraffic').text;
+      el('routeStatsBadge').innerText = '🛣️ ' + dist + ' • ⏱️ ' + dur + ' (с пробками)';
+    }
+  });
+
+  map.geoObjects.add(activeMultiRoute);
+  if (el('btnOpenFullNav')) el('btnOpenFullNav').classList.remove('hidden');
+  el('logisticsMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function openFullYandexNavigator() {
+  if (!lastRouteWaypoints || lastRouteWaypoints.length < 2) return;
+  const rtext = lastRouteWaypoints.map(pt => pt.at(0) + ',' + pt.at(1)).join('~');
+  const navUrl = 'https://' + 'yandex.ru/' + 'maps/?rtext=' + encodeURIComponent(rtext) + '&rtt=auto';
+  window.open(navUrl, '_blank');
 }
 
 function focusOrderOnMap(orderId) {
