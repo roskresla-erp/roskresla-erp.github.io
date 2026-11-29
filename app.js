@@ -278,39 +278,45 @@ function renderWorkersGrid() {
       if (t) {
         const mName = (state.models.find(m => m.id === t.model_id) || {}).name || '—';
         const vName = (state.variants.find(v => v.id === t.variant_id) || {}).variant_name || '—';
-        const ws = t.work_status || 'new';
+        const sQty = Math.min(t.plan_qty, Number(t.started_qty || 0));
+        const dQty = Math.min(t.plan_qty, Number(t.done_qty || 0));
 
         let bg = '#f8fafc;border-color:#cbd5e1';
         if (t.accepted_qty >= t.plan_qty) bg = '#dcfce7;border-color:#4ade80';
-        else if (t.accepted_qty > 0) bg = '#fef3c7;border-color:#fbbf24';
-        else if (ws === 'done') bg = '#e0f2fe;border-color:#38bdf8';
-        else if (ws === 'in_progress') bg = '#fef9c3;border-color:#facc15';
+        else if (t.accepted_qty > 0 || dQty >= t.plan_qty) bg = '#e0f2fe;border-color:#38bdf8';
+        else if (sQty > 0 || dQty > 0) bg = '#fef9c3;border-color:#facc15';
 
-        let statusBadge = '';
-        if (t.accepted_qty >= t.plan_qty) {
-          statusBadge = '<span style="background:#bbf7d0;color:#14532d;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;">✅ Принято ОТК</span>';
-        } else if (ws === 'done') {
-          statusBadge = '<span style="background:#bae6fd;color:#0369a1;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;">🏁 Выполнено' + (t.completed_at ? ' (' + fmtTimeHm(t.completed_at) + ')' : '') + '</span>';
-        } else if (ws === 'in_progress') {
-          statusBadge = '<span style="background:#fef08a;color:#854d0e;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;">🔨 В работе' + (t.started_at ? ' с ' + fmtTimeHm(t.started_at) : '') + '</span>';
-        } else {
-          statusBadge = '<span style="background:#e2e8f0;color:#475569;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:600;">⏳ Ожидает старта</span>';
-        }
+        const progressSummary =
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;">' +
+            '<span style="background:#fef08a;color:#854d0e;padding:2px 6px;border-radius:5px;font-weight:700;">▶️ В работе: ' + sQty + '/' + t.plan_qty + '</span>' +
+            '<span style="background:#bae6fd;color:#0369a1;padding:2px 6px;border-radius:5px;font-weight:700;">🏁 Выполнено: ' + dQty + '/' + t.plan_qty + '</span>' +
+          '</div>';
 
         const note = t.carryover_note ? '<span style="background:#fde68a;color:#78350f;padding:1px 6px;border-radius:4px;font-size:11px;margin-left:4px;">' + t.carryover_note + '</span>' : '';
 
         let workerActionHtml = '';
         if (isWorker && t.accepted_qty < t.plan_qty) {
-          if (ws === 'new') {
-            workerActionHtml = '<div class="no-print" style="margin-top:8px;display:flex;gap:6px;">' +
-              '<button class="btn btn-primary" style="flex:1;padding:7px;" onclick="setTaskWorkStatus(\'' + t.id + '\',\'in_progress\')">▶️ Принял в работу</button>' +
-              '<button class="btn btn-light" style="padding:7px 10px;" onclick="setTaskWorkStatus(\'' + t.id + '\',\'done\')">✅ Выполнил</button>' +
+          workerActionHtml =
+            '<div class="no-print" style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,0.12);display:flex;flex-direction:column;gap:6px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
+                '<span style="font-weight:600;color:#854d0e;">▶️ Принял в работу:</span>' +
+                '<div style="display:flex;align-items:center;gap:4px;">' +
+                  '<button class="btn btn-sm" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'started\',' + (sQty - 1) + ')">−</button>' +
+                  '<b style="min-width:34px;text-align:center;">' + sQty + ' / ' + t.plan_qty + '</b>' +
+                  '<button class="btn btn-sm" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'started\',' + (sQty + 1) + ')">+</button>' +
+                  '<button class="btn btn-amber" style="padding:4px 8px;font-size:11px;" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'started\',' + t.plan_qty + ')">Все</button>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
+                '<span style="font-weight:600;color:#0369a1;">✅ Выполнил (сдал):</span>' +
+                '<div style="display:flex;align-items:center;gap:4px;">' +
+                  '<button class="btn btn-sm" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'done\',' + (dQty - 1) + ')">−</button>' +
+                  '<b style="min-width:34px;text-align:center;color:#0369a1;">' + dQty + ' / ' + t.plan_qty + '</b>' +
+                  '<button class="btn btn-sm" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'done\',' + (dQty + 1) + ')">+</button>' +
+                  '<button class="btn btn-green" style="padding:4px 8px;font-size:11px;" onclick="changeWorkerUnitQty(\'' + t.id + '\',\'done\',' + t.plan_qty + ')">Все ✓</button>' +
+                '</div>' +
+              '</div>' +
             '</div>';
-          } else if (ws === 'in_progress') {
-            workerActionHtml = '<div class="no-print" style="margin-top:8px;">' +
-              '<button class="btn btn-green" style="width:100%;padding:8px;font-size:13px;" onclick="setTaskWorkStatus(\'' + t.id + '\',\'done\')">✅ Выполнил (передать в ОТК)</button>' +
-            '</div>';
-          }
         }
 
         const otkBtns = canOtk
@@ -323,7 +329,7 @@ function renderWorkersGrid() {
 
         slotsHtml += '<div style="padding:10px;border:1px solid ' + bg + ';border-radius:8px;margin-bottom:8px;">' +
           '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">' +
-            '<div><b>' + slot + '. ' + mName + '</b>' + note + '<div style="font-size:12px;color:#475569;margin-bottom:4px;">' + vName + '</div>' + statusBadge + '</div>' +
+            '<div><b>' + slot + '. ' + mName + '</b>' + note + '<div style="font-size:12px;color:#475569;">' + vName + '</div>' + progressSummary + '</div>' +
             '<span style="background:#fff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;font-size:12px;font-weight:700;height:fit-content;">План: ' + t.plan_qty + ' шт.</span>' +
           '</div>' +
           workerActionHtml +
@@ -345,22 +351,39 @@ function renderWorkersGrid() {
     '</div>';
   }).join('');
 }
-async function setTaskWorkStatus(taskId, newStatus) {
+
+async function changeWorkerUnitQty(taskId, field, nextVal) {
   const task = state.tasks.find(t => String(t.id) === String(taskId));
   if (!task) return;
 
+  const maxQty = Number(task.plan_qty || 1);
+  const clamped = Math.max(0, Math.min(maxQty, Number(nextVal) || 0));
   const nowIso = new Date().toISOString();
-  const prevStatus = task.work_status;
-  const prevStarted = task.started_at;
-  const prevCompleted = task.completed_at;
 
-  const patch = { work_status: newStatus };
-  if (newStatus === 'in_progress') {
-    patch.started_at = nowIso;
-  } else if (newStatus === 'done') {
-    if (!task.started_at) patch.started_at = nowIso;
-    patch.completed_at = nowIso;
+  const backup = {
+    started_qty: task.started_qty,
+    done_qty: task.done_qty,
+    started_at: task.started_at,
+    completed_at: task.completed_at
+  };
+
+  let nextStarted = Number(task.started_qty || 0);
+  let nextDone = Number(task.done_qty || 0);
+
+  if (field === 'started') {
+    nextStarted = clamped;
+    if (nextDone > nextStarted) nextDone = nextStarted;
+  } else {
+    nextDone = clamped;
+    if (nextStarted < nextDone) nextStarted = nextDone;
   }
+
+  const patch = {
+    started_qty: nextStarted,
+    done_qty: nextDone
+  };
+  if (nextStarted > 0 && !task.started_at) patch.started_at = nowIso;
+  if (nextDone > 0) patch.completed_at = nowIso;
 
   Object.assign(task, patch);
   renderWorkersGrid();
@@ -371,11 +394,9 @@ async function setTaskWorkStatus(taskId, newStatus) {
       body: JSON.stringify(patch)
     });
   } catch (err) {
-    task.work_status = prevStatus;
-    task.started_at = prevStarted;
-    task.completed_at = prevCompleted;
+    Object.assign(task, backup);
     renderWorkersGrid();
-    alert('Ошибка обновления статуса: ' + err.message);
+    alert('Ошибка обновления количества: ' + err.message);
   }
 }
 async function changeAcc(taskId, nextVal, maxVal) {
