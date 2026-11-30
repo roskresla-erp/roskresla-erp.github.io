@@ -873,9 +873,20 @@ function openOrderModal(orderId) {
     el('oComment').value = '';
   }
   recalcOrderFinance();
+  if (el('oAddrDrop')) {
+    el('oAddrDrop').innerHTML = '';
+    el('oAddrDrop').classList.add('hidden');
+  }
   el('orderModal').classList.remove('hidden');
 }
-function closeOrderModal() { el('orderModal').classList.add('hidden'); }
+
+function closeOrderModal() {
+  if (el('oAddrDrop')) {
+    el('oAddrDrop').innerHTML = '';
+    el('oAddrDrop').classList.add('hidden');
+  }
+  el('orderModal').classList.add('hidden');
+}
 
 async function saveOrderModal() {
   const num = el('oNum').value.trim();
@@ -1839,46 +1850,45 @@ function onAddrSuggestCommit() {
   if (val.length >= 4) ymaps.ready(() => fillDeliveryFieldsFromAddress(val));
 }
 
-function onAddrSuggestInput() {
-  if (yandexSuggestInited || !el('oAddrSuggest') || typeof ymaps === 'undefined') return;
-  ymaps.ready(() => {
-    try {
-      const wrap = el('oAddrSuggestWrap') || document.body;
-      const sv = new ymaps.SuggestView('oAddrSuggest', {
-        container: wrap,
-        boundedBy: [[55.1, 36.8], [56.2, 38.5]],
-        results: 7
-      });
-      sv.events.add('select', e => {
-        const fullStr = e.get('item').value;
-        el('oAddrSuggest').value = fullStr;
-        fillDeliveryFieldsFromAddress(fullStr);
-        el('oAddrSuggest').blur();
-        const drop = wrap.querySelector('ymaps[class*="search__suggest"]');
-        if (drop) drop.style.display = 'none';
-      });
-      yandexSuggestInited = true;
-    } catch (err) {}
-  });
+let addrSuggestTimer = null;
+
+function selectSuggestedAddr(fullStr) {
+  if (el('oAddrSuggest')) el('oAddrSuggest').value = fullStr;
+  if (el('oAddrDrop')) {
+    el('oAddrDrop').innerHTML = '';
+    el('oAddrDrop').classList.add('hidden');
+  }
+  fillDeliveryFieldsFromAddress(fullStr);
 }
-function printOrderReceipt() {
-  const mName = (state.models.find(m => m.id === Number(el('oModel').value)) || {}).name || '—';
-  const vName = (state.variants.find(v => v.id === Number(el('oVariant').value)) || {}).variant_name || '—';
-  const addr = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д.' + el('oHouse').value : '', el('oBldg').value ? 'корп.' + el('oBldg').value : '', el('oApt').value ? 'кв.' + el('oApt').value : ''].filter(Boolean).join(', ');
-  const w = window.open('', '_blank', 'width=720,height=600');
-  w.document.write(
-    '<html><head><title>Квитанция ' + el('oNum').value + '</title><style>body{font-family:sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #333;padding:8px;text-align:left;}</style></head><body>' +
-    '<h2>ROSKRESLA — Товарный чек / Квитанция к заказу № ' + el('oNum').value + '</h2>' +
-    '<p><b>Дата заказа:</b> ' + el('oOrderDate').value + ' | <b>Дата доставки:</b> ' + el('oDelivDate').value + ' (' + el('oDelivTime').value + ')</p>' +
-    '<p><b>Покупатель:</b> ' + el('oCustName').value + ' • Тел.: ' + el('oCustPhone').value + '</p>' +
-    '<p><b>Адрес доставки:</b> ' + addr + '</p>' +
-    '<table><tr><th>Наименование</th><th>Обивка / цвет</th><th>Комплектация</th><th>Кол-во</th><th>Цена</th><th>Доставка</th><th>Итого</th></tr>' +
-    '<tr><td>' + mName + '</td><td>' + vName + '</td><td>' + el('oConfig').value + '</td><td>' + el('oQty').value + '</td><td>' + el('oUnitPrice').value + ' ₽</td><td>' + el('oDelivCost').value + ' ₽</td><td><b>' + el('oTotalSum').innerText + ' ₽</b></td></tr></table>' +
-    '<p><b>Оплачено:</b> ' + el('oTotalPaid').innerText + ' ₽ | <b>К оплате при получении:</b> ' + el('oDebtSum').innerText + ' ₽</p>' +
-    '<p><b>Комментарий:</b> ' + (el('oComment').value || '—') + '</p><br><p>Подпись покупателя: ___________________ &nbsp;&nbsp;&nbsp; Подпись курьера: ___________________</p>' +
-    '<script>window.print();<\/script></body></html>'
-  );
-  w.document.close();
+
+function onAddrSuggestInput() {
+  const drop = el('oAddrDrop');
+  const inp = el('oAddrSuggest');
+  if (!inp || !drop || typeof ymaps === 'undefined') return;
+  const val = inp.value.trim();
+  if (val.length < 3) {
+    drop.classList.add('hidden');
+    drop.innerHTML = '';
+    return;
+  }
+  clearTimeout(addrSuggestTimer);
+  addrSuggestTimer = setTimeout(() => {
+    ymaps.ready(() => {
+      ymaps.suggest(val, { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 }).then(items => {
+        if (!items || !items.length) {
+          drop.classList.add('hidden');
+          return;
+        }
+        drop.innerHTML = items.map(it => {
+          const safeVal = String(it.value).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          return '<div onclick="selectSuggestedAddr(\'' + safeVal + '\')" style="padding:9px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px;line-height:1.35;background:#fff;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'#fff\'">📍 ' + it.displayName + '</div>';
+        }).join('');
+        drop.classList.remove('hidden');
+      }).catch(() => {
+        drop.classList.add('hidden');
+      });
+    });
+  }, 200);
 }
 
 window.addEventListener('DOMContentLoaded', bootstrap);
