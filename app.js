@@ -1851,8 +1851,10 @@ function onAddrSuggestCommit() {
 }
 
 let addrSuggestTimer = null;
+let lastSuggestQuery = '';
 
 function selectSuggestedAddr(fullStr) {
+  lastSuggestQuery = fullStr;
   if (el('oAddrSuggest')) el('oAddrSuggest').value = fullStr;
   if (el('oAddrDrop')) {
     el('oAddrDrop').innerHTML = '';
@@ -1867,10 +1869,42 @@ function onAddrSuggestInput() {
   if (!inp || !drop || typeof ymaps === 'undefined') return;
   const val = inp.value.trim();
   if (val.length < 3) {
+    lastSuggestQuery = '';
     drop.classList.add('hidden');
     drop.innerHTML = '';
     return;
   }
+  if (val === lastSuggestQuery) return;
+
+  clearTimeout(addrSuggestTimer);
+  addrSuggestTimer = setTimeout(() => {
+    const qNow = inp.value.trim();
+    if (qNow.length < 3) return;
+    ymaps.ready(() => {
+      ymaps.suggest(qNow, { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 }).then(items => {
+        if (!items || !items.length) {
+          drop.classList.add('hidden');
+          return;
+        }
+        drop.innerHTML = items.map(it => {
+          const safeVal = String(it.value).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          return '<div onmousedown="selectSuggestedAddr(\'' + safeVal + '\')" style="padding:9px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px;line-height:1.35;background:#fff;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'#fff\'">📍 ' + it.displayName + '</div>';
+        }).join('');
+        drop.classList.remove('hidden');
+      }).catch(() => {
+        drop.classList.add('hidden');
+      });
+    });
+  }, 180);
+}
+
+document.addEventListener('click', e => {
+  const wrap = el('oAddrSuggestWrap');
+  const drop = el('oAddrDrop');
+  if (wrap && drop && !wrap.contains(e.target)) {
+    drop.classList.add('hidden');
+  }
+});
   clearTimeout(addrSuggestTimer);
   addrSuggestTimer = setTimeout(() => {
     ymaps.ready(() => {
