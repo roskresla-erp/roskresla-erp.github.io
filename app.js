@@ -433,50 +433,72 @@ async function changeAcc(taskId, nextVal, maxVal) {
     alert('Ошибка приёмки: ' + err.message);
   }
 }
+function getTaskModalEls() {
+  const mSel = el('mModel') || el('modalModel') || document.querySelector('#taskModal select:first-of-type');
+  const allSels = document.querySelectorAll('#taskModal select');
+  const vSel = el('mVariant') || el('modalVariant') || (allSels.length > 1 ? allSels.item(1) : null);
+  const qInp = el('mQty') || el('modalQty') || document.querySelector('#taskModal input[type="number"]');
+  const delBtn = el('btnDelTask') || el('modalDelBtn') || document.querySelector('#taskModal .btn-red');
+  const errBox = el('modalErr') || el('taskModalErr');
+  return { mSel, vSel, qInp, delBtn, errBox };
+}
+
 function openModal(workerId, slot, taskId) {
   state.modalWorker = state.workers.find(w => w.id === workerId);
   state.modalSlot = slot;
   state.editingTask = taskId ? state.tasks.find(t => String(t.id) === String(taskId)) : null;
+
+  const { mSel, vSel, qInp, delBtn, errBox } = getTaskModalEls();
   if (el('modalTitle')) el('modalTitle').innerText = state.editingTask ? 'Изменить задание' : 'Новое задание (Слот #' + slot + ')';
-  if (el('modalWorkerName')) el('modalWorkerName').innerText = 'Мастер: ' + state.modalWorker.name;
-  if (el('modalErr')) el('modalErr').innerText = '';
+  if (el('modalWorkerName')) el('modalWorkerName').innerText = 'Мастер: ' + (state.modalWorker ? state.modalWorker.name : '');
+  if (errBox) errBox.innerText = '';
 
   const allowedIds = state.allowances.filter(a => a.worker_id === workerId).map(a => a.model_id);
   const availModels = allowedIds.length ? state.models.filter(m => allowedIds.includes(m.id)) : state.models;
-  el('mModel').innerHTML = availModels.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
+  if (mSel) mSel.innerHTML = availModels.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
 
   if (state.editingTask) {
-    el('mModel').value = state.editingTask.model_id;
+    if (mSel) mSel.value = state.editingTask.model_id;
     onModalModelChange();
-    el('mVariant').value = state.editingTask.variant_id;
-    el('mQty').value = state.editingTask.plan_qty;
-    el('btnDelTask').classList.remove('hidden');
+    if (vSel) vSel.value = state.editingTask.variant_id;
+    if (qInp) qInp.value = state.editingTask.plan_qty;
+    if (delBtn) delBtn.classList.remove('hidden');
   } else {
     onModalModelChange();
-    el('mQty').value = 1;
-    el('btnDelTask').classList.add('hidden');
+    if (qInp) qInp.value = 1;
+    if (delBtn) delBtn.classList.add('hidden');
   }
-  el('taskModal').classList.remove('hidden');
+  if (el('taskModal')) el('taskModal').classList.remove('hidden');
 }
 
-function closeModal() { el('taskModal').classList.add('hidden'); }
+function closeModal() {
+  if (el('taskModal')) el('taskModal').classList.add('hidden');
+}
 
 function onModalModelChange() {
-  const mId = Number(el('mModel').value);
+  const { mSel, vSel } = getTaskModalEls();
+  if (!mSel || !vSel) return;
+  const mId = Number(mSel.value);
   const vs = state.variants.filter(v => v.model_id === mId);
-  el('mVariant').innerHTML = vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
+  vSel.innerHTML = vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
 }
 
 async function saveTask() {
-  const mId = Number(el('mModel').value);
-  const vId = Number(el('mVariant').value);
-  const qty = Number(el('mQty').value);
-  if (!mId || !vId || qty < 1) { el('modalErr').innerText = 'Заполните все поля'; return; }
+  const { mSel, vSel, qInp, errBox } = getTaskModalEls();
+  const mId = mSel ? Number(mSel.value) : 0;
+  const vId = vSel ? Number(vSel.value) : 0;
+  const qty = qInp ? Number(qInp.value) : 1;
+  if (!mId || !vId || qty < 1) {
+    if (errBox) errBox.innerText = 'Заполните все поля';
+    else alert('Выберите модель, обивку и количество!');
+    return;
+  }
 
   const used = state.tasks.filter(t => t.worker_id === state.modalWorker.id && (!state.editingTask || String(t.id) !== String(state.editingTask.id)))
     .reduce((s, t) => s + Number(t.plan_qty || 1), 0);
   if (state.modalWorker.max_per_day && (used + qty) > state.modalWorker.max_per_day) {
-    el('modalErr').innerText = 'Превышена дневная норма (' + state.modalWorker.max_per_day + ' шт.)!';
+    const msg = 'Превышена дневная норма (' + state.modalWorker.max_per_day + ' шт.)!';
+    if (errBox) errBox.innerText = msg; else alert(msg);
     return;
   }
 
