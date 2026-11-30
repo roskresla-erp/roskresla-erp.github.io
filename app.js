@@ -1382,42 +1382,45 @@ async function loadPieceRates() {
     el('prRatesBody').innerHTML = state.pieceRates.map(r => {
       const wsName = r.workshop_id ? ((state.workshops.find(w => w.id === r.workshop_id) || {}).name || '—') : 'Все цеха';
       const mName = (state.models.find(m => m.id === r.model_id) || {}).name || '—';
-const vName = r.variant_id ? ((state.variants.find(v => v.id === r.variant_id) || {}).variant_name || '') : '';
-const wName = r.worker_id ? ((state.workers.find(w => w.id === r.worker_id) || {}).name || '') : '';
-const extra = [vName, wName].filter(Boolean).join(' • ') || 'Базовый тариф';
-return '' + wsName + '' + mName + '' + extra + '' + Number(r.rate_rub).toLocaleString('ru-RU') + ' ₽✕';
-}).join('') || 'Тарифы не заданы';
-} catch (e) { console.error(e); }
+      const vName = r.variant_id ? ((state.variants.find(v => v.id === r.variant_id) || {}).variant_name || '') : '';
+      const wName = r.worker_id ? ((state.workers.find(w => w.id === r.worker_id) || {}).name || '') : '';
+      const extra = [vName, wName].filter(Boolean).join(' • ') || 'Базовый тариф';
+      return '<tr><td>' + wsName + '</td><td><b>' + mName + '</b></td><td style="font-size:12px;color:#475569;">' + extra + '</td><td class="tr"><b>' + Number(r.rate_rub).toLocaleString('ru-RU') + ' ₽</b></td><td class="tc"><button class="btn btn-red" style="padding:2px 6px;font-size:11px;" onclick="delPieceRate(' + r.id + ')">✕</button></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="tc" style="color:#64748b;">Тарифы не заданы</td></tr>';
+  } catch (e) { console.error(e); }
 }
+
 async function savePieceRate() {
-const wsId = el('prWorkshop').value ? Number(el('prWorkshop').value) : null;
-const mId = Number(el('prModel').value);
-const vId = el('prVariant').value ? Number(el('prVariant').value) : null;
-const wId = el('prWorker').value ? Number(el('prWorker').value) : null;
-const rate = Number(el('prRateInp').value);
-if (!mId || rate < 0) return;
-try {
-const existing = state.pieceRates.find(r =>
-Number(r.workshop_id || 0) === Number(wsId || 0) &&
-Number(r.model_id) === mId &&
-Number(r.variant_id || 0) === Number(vId || 0) &&
-Number(r.worker_id || 0) === Number(wId || 0)
-);
-if (existing) {
-await sbFetch('piece_rates?id=eq.' + existing.id, { method: 'PATCH', body: JSON.stringify({ rate_rub: rate }) });
-} else {
-await sbFetch('piece_rates', {
-method: 'POST',
-body: JSON.stringify({ workshop_id: wsId, model_id: mId, variant_id: vId, worker_id: wId, rate_rub: rate })
-});
+  const wsId = el('prWorkshop').value ? Number(el('prWorkshop').value) : null;
+  const mId = Number(el('prModel').value);
+  const vId = el('prVariant').value ? Number(el('prVariant').value) : null;
+  const wId = el('prWorker').value ? Number(el('prWorker').value) : null;
+  const rate = Number(el('prRateInp').value);
+  if (!mId || rate < 0) return;
+
+  try {
+    const existing = state.pieceRates.find(r =>
+      Number(r.workshop_id || 0) === Number(wsId || 0) &&
+      Number(r.model_id) === mId &&
+      Number(r.variant_id || 0) === Number(vId || 0) &&
+      Number(r.worker_id || 0) === Number(wId || 0)
+    );
+    if (existing) {
+      await sbFetch('piece_rates?id=eq.' + existing.id, { method: 'PATCH', body: JSON.stringify({ rate_rub: rate }) });
+    } else {
+      await sbFetch('piece_rates', {
+        method: 'POST',
+        body: JSON.stringify({ workshop_id: wsId, model_id: mId, variant_id: vId, worker_id: wId, rate_rub: rate })
+      });
+    }
+    el('prRateInp').value = '';
+    loadPieceRates();
+  } catch (err) { alert('Ошибка сохранения тарифа: ' + err.message); }
 }
-el('prRateInp').value = '';
-loadPieceRates();
-} catch (err) { alert('Ошибка сохранения тарифа: ' + err.message); }
-}
+
 async function delPieceRate(id) {
-await sbFetch('piece_rates?id=eq.' + id, { method: 'DELETE' });
-loadPieceRates();
+  await sbFetch('piece_rates?id=eq.' + id, { method: 'DELETE' });
+  loadPieceRates();
 }
 const DEFAULT_WAREHOUSE_ADDR = 'Москва, Колодезный пер., 2А, стр. 1, 107076';
 let routeStartMode = 'warehouse';
