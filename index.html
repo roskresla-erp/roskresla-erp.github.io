@@ -429,9 +429,10 @@
       <div><label class="lbl">Доставка (₽)</label><input id="oDelivCost" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
     </div>
     <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">3. Адрес и время доставки</div>
-    <div id="oAddrSuggestWrap" class="suggest-wrap" style="margin-bottom:8px;">
+        <div id="oAddrSuggestWrap" style="position:relative;margin-bottom:8px;">
       <label class="lbl">🔍 Умный поиск адреса (начните вводить улицу и дом)</label>
       <input id="oAddrSuggest" class="inp" autocomplete="off" placeholder="Например: Москва, Тверская 12" oninput="onAddrSuggestInput()" onchange="onAddrSuggestCommit()" />
+      <div id="oAddrDrop" class="hidden" style="position:absolute;top:100%;left:0;right:0;z-index:9999;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 20px rgba(15,23,42,0.15);max-height:220px;overflow-y:auto;margin-top:3px;"></div>
     </div>
     <div class="grid-3" style="margin-bottom:12px;">
       <div><label class="lbl">Город</label><input id="oCity" class="inp" value="Москва" /></div>
