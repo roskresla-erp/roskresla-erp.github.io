@@ -67,15 +67,16 @@ function applyCatalogData(data) {
   state.variants = data.variants || [];
   state.allowances = data.allowances || [];
 
-  const wOpts = state.workshops.map(w => '<option value="' + w.id + '">' + w.name + '</option>').join('');
-  el('selWorkshop').innerHTML = wOpts;
-  el('catWorkshop').innerHTML = wOpts;
-  el('selShift').innerHTML = state.shifts.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('');
+    const wOpts = state.workshops.map(w => '<option value="' + w.id + '">' + w.name + '</option>').join('');
+  if (el('selWorkshop')) el('selWorkshop').innerHTML = wOpts;
+  if (el('catWorkshop')) el('catWorkshop').innerHTML = wOpts;
+  if (el('catWWorkshop')) el('catWWorkshop').innerHTML = wOpts;
+  if (el('selShift')) el('selShift').innerHTML = state.shifts.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('');
 
   const mOpts = state.models.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
-  el('mModel').innerHTML = mOpts;
-  el('catModel').innerHTML = mOpts;
-  el('bomModel').innerHTML = mOpts;
+  if (el('mModel')) el('mModel').innerHTML = mOpts;
+  if (el('catModel')) el('catModel').innerHTML = mOpts;
+  if (el('bomModel')) el('bomModel').innerHTML = mOpts;
 
   if (el('prWorkshop')) el('prWorkshop').innerHTML = wOpts;
   if (el('prModel')) {
