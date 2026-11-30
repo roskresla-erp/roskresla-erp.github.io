@@ -1840,18 +1840,26 @@ function onAddrSuggestCommit() {
 }
 
 function onAddrSuggestInput() {
-if (yandexSuggestInited || !el('oAddrSuggest') || typeof ymaps === 'undefined') return;
-ymaps.ready(() => {
-try {
-const sv = new ymaps.SuggestView('oAddrSuggest', { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 });
-sv.events.add('select', e => {
-const fullStr = e.get('item').value;
-el('oAddrSuggest').value = fullStr;
-fillDeliveryFieldsFromAddress(fullStr);
-});
-yandexSuggestInited = true;
-} catch (err) {}
-});
+  if (yandexSuggestInited || !el('oAddrSuggest') || typeof ymaps === 'undefined') return;
+  ymaps.ready(() => {
+    try {
+      const wrap = el('oAddrSuggestWrap') || document.body;
+      const sv = new ymaps.SuggestView('oAddrSuggest', {
+        container: wrap,
+        boundedBy: [[55.1, 36.8], [56.2, 38.5]],
+        results: 7
+      });
+      sv.events.add('select', e => {
+        const fullStr = e.get('item').value;
+        el('oAddrSuggest').value = fullStr;
+        fillDeliveryFieldsFromAddress(fullStr);
+        el('oAddrSuggest').blur();
+        const drop = wrap.querySelector('ymaps[class*="search__suggest"]');
+        if (drop) drop.style.display = 'none';
+      });
+      yandexSuggestInited = true;
+    } catch (err) {}
+  });
 }
 function printOrderReceipt() {
   const mName = (state.models.find(m => m.id === Number(el('oModel').value)) || {}).name || '—';
