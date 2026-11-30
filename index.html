@@ -1,474 +1,468 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ROSKRESLA ERP — Управление производством и заказами</title>
+  <script src="https://yandex.ru" type="text/javascript"></script>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #1e293b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; font-size: 14px; }
     .hidden { display: none !important; }
-    .btn { cursor: pointer; border: none; border-radius: 8px; font-weight: 600; padding: 8px 14px; font-size: 13px; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .btn-primary { background: #2563eb; color: #fff; } .btn-primary:hover { background: #1d4ed8; }
-    .btn-primary:disabled { background: #64748b; cursor: wait; }
-    .btn-dark { background: #1e293b; color: #fff; } .btn-dark:hover { background: #0f172a; }
-    .btn-amber { background: #d97706; color: #fff; } .btn-amber:hover { background: #b45309; }
-    .btn-green { background: #16a34a; color: #fff; padding: 5px 10px; font-size: 12px; }
-    .btn-red { background: #fee2e2; color: #b91c1c; } .btn-light { background: #e2e8f0; color: #334155; }
-    .btn-sm { padding: 4px 9px; font-size: 13px; background: #fff; border: 1px solid #cbd5e1; }
-    .spinner { width: 16px; height: 16px; border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.75s linear infinite; display: inline-block; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    input, select, textarea { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #fff; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-    .sec-title { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; margin: 10px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
+    .btn { border: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.15s; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-green:hover { background: #15803d; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-dark { background: #334155; color: #f8fafc; }
+    .btn-dark:hover { background: #475569; }
+    .btn-light { background: #e2e8f0; color: #1e293b; }
+    .btn-light:hover { background: #cbd5e1; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .inp { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; }
+    .lbl { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 4px; text-transform: uppercase; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-    th { background: #f8fafc; font-weight: 700; }
-    .tc { text-align: center; } .tr { text-align: right; }
-    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; overflow-y: auto; }
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #fff !important; }
-      .card { break-inside: avoid; border: 1px solid #000 !important; box-shadow: none !important; margin-bottom: 12px; }
-      .modal-bg { position: static !important; background: #fff !important; padding: 0 !important; }
-    }
+    th { background: #f8fafc; color: #475569; font-size: 11px; text-transform: uppercase; font-weight: 700; }
+    .tc { text-align: center; }
+    .tr { text-align: right; }
+    .grid-workers { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 999; overflow-y: auto; }
+    .spinner { width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media print { .no-print { display: none !important; } body { background: #fff; } .card { border: none; box-shadow: none; } }
   </style>
-       <script>
-    (function() {
-      var s = document.createElement('script');
-      s.src = 'https://' + 'api-maps.' + 'yandex.ru/2.1/?lang=ru_RU' +
-              '&apikey=e0b15594-c01a-47a4-abaf-09c36b967c78' +
-              '&suggest_apikey=8c7e0ae8-89ce-4faf-9c23-5ae72fc40b5a';
-      document.head.appendChild(s);
-    })();
-  </script>
 </head>
 <body>
-  <div id="loginView" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div class="card" style="max-width:360px;width:100%;padding:32px;text-align:center;">
-      <div style="width:54px;height:54px;background:#2563eb;color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:26px;">🏭</div>
-      <h2 style="margin:0 0 6px;">ROSKRESLA ERP</h2>
-      <p style="margin:0 0 20px;font-size:13px;color:#64748b;">Введите ваш персональный PIN-код</p>
-      <input type="password" id="pinInp" maxlength="4" placeholder="••••" onkeyup="if(event.key==='Enter')doLogin()" style="width:100%;text-align:center;font-size:24px;letter-spacing:8px;font-weight:bold;margin-bottom:14px;">
-      <button id="btnLogin" class="btn btn-primary" style="width:100%;padding:11px;font-size:15px;" onclick="doLogin()">Войти в систему</button>
-      <p id="loginErr" style="color:#dc2626;font-size:13px;font-weight:600;margin-top:12px;"></p>
-      <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;">Доступ только для сотрудников производства</div>
-    </div>
+
+<div id="loginView" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div class="card" style="width:100%;max-width:360px;padding:28px;text-align:center;">
+    <div style="font-size:36px;margin-bottom:8px;">🏭</div>
+    <h2 style="margin:0 0 6px;">ROSKRESLA ERP</h2>
+    <p style="margin:0 0 18px;color:#64748b;font-size:13px;">Введите ваш персональный PIN-код</p>
+    <input id="pinInp" type="password" inputmode="numeric" maxlength="10" class="inp" style="text-align:center;font-size:20px;letter-spacing:4px;margin-bottom:12px;" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()" />
+    <button id="btnLogin" onclick="doLogin()" class="btn btn-primary" style="width:100%;padding:11px;font-size:15px;">Войти в систему</button>
+    <div id="loginErr" style="color:#dc2626;font-size:12px;margin-top:10px;min-height:16px;"></div>
+    <div style="margin-top:14px;font-size:11px;color:#94a3b8;">Доступ только для сотрудников производства</div>
   </div>
+</div>
 
-  <div id="appView" class="hidden">
-    <header style="background:#0f172a;color:#fff;padding:10px 16px;" class="no-print">
-      <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span style="background:#2563eb;padding:4px 10px;border-radius:6px;font-weight:700;font-size:13px;">ROSKRESLA ERP</span>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button class="btn btn-primary" id="nav-schedule" onclick="switchTab('schedule')">📅 Цеха и смены</button>
-            <button class="btn btn-dark" id="nav-fg" onclick="switchTab('fg')">🚚 Заказы, доставка и склад ГП</button>
-            <button class="btn btn-dark" id="nav-logistics" onclick="switchTab('logistics')">🗺️ Логистика и рейсы</button>
-            <button class="btn btn-dark" id="nav-mat" onclick="switchTab('mat')">📦 Материалы и техкарты</button>
-            <button class="btn btn-dark" id="nav-report" onclick="switchTab('report')">📊 Отчет и ABC</button>
-            <button class="btn btn-dark" id="nav-forecast" onclick="switchTab('forecast')">📈 Прогноз 7 дн.</button>
-            <button class="btn btn-dark hidden" id="nav-catalog" onclick="switchTab('catalog')">⚙️ Справочники</button>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
-          <span id="userBadge" style="background:#1e293b;padding:6px 12px;border-radius:8px;border:1px solid #334155;"></span>
-          <button class="btn btn-light" style="padding:5px 10px;" onclick="doLogout()">Выйти</button>
-        </div>
+<div id="appView" class="hidden">
+  <header class="no-print" style="background:#0f172a;color:#fff;padding:10px 16px;position:sticky;top:0;z-index:100;">
+    <div style="max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <b style="font-size:15px;margin-right:8px;color:#60a5fa;">ROSKRESLA ERP</b>
+        <button id="nav-schedule" onclick="switchTab('schedule')" class="btn btn-primary">📅 Цеха и смены</button>
+        <button id="nav-fg" onclick="switchTab('fg')" class="btn btn-dark">🚚 Заказы, доставка и склад ГП</button>
+        <button id="nav-logistics" onclick="switchTab('logistics')" class="btn btn-dark">🗺 Логистика и рейсы</button>
+        <button id="nav-mat" onclick="switchTab('mat')" class="btn btn-dark">📦 Материалы и техкарты</button>
+        <button id="nav-report" onclick="switchTab('report')" class="btn btn-dark">📊 Отчет, ЗП и ABC</button>
+        <button id="nav-forecast" onclick="switchTab('forecast')" class="btn btn-dark">📈 Прогноз 7 дн.</button>
+        <button id="nav-catalog" onclick="switchTab('catalog')" class="btn btn-dark">⚙️ Справочники</button>
       </div>
-    </header>
-
-    <main style="max-width:1360px;margin:0 auto;padding:16px;">
-      <!-- Вкладка: Цеха и смены -->
-      <div id="tab-schedule">
-        <div class="card no-print" style="padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;">
-          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
-            <div>
-              <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">ПОДРАЗДЕЛЕНИЕ (ЦЕХ)</div>
-              <select id="selWorkshop" onchange="loadTasks()"></select>
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">СМЕНА</div>
-              <select id="selShift" onchange="loadTasks()"></select>
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">ДАТА СМЕНЫ</div>
-              <div style="display:flex;gap:4px;">
-                <button class="btn btn-light" onclick="shiftDate(-1)">◀</button>
-                <input type="date" id="selDate" onchange="loadTasks()" style="font-weight:700;">
-                <button class="btn btn-light" onclick="shiftDate(1)">▶</button>
-              </div>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-dark" onclick="window.print()">🖨️ Печать нарядов</button>
-            <button class="btn btn-amber hidden" id="btnRollover" onclick="runRollover()">🔄 Перенести остатки на завтра</button>
-          </div>
-        </div>
-        <div id="workersGrid" class="grid-cards"></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span id="userBadge" style="font-size:12px;color:#cbd5e1;"></span>
+        <button onclick="doLogout()" class="btn btn-red" style="padding:6px 10px;font-size:12px;">Выйти</button>
       </div>
+    </div>
+  </header>
 
-            <!-- Вкладка: Отдел логистики и карта Москвы -->
-      <div id="tab-logistics" class="hidden">
-        <div class="card no-print" style="padding:14px;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <b>Дата доставки:</b>
+  <main style="max-width:1400px;margin:16px auto;padding:0 14px;">
+
+    <!-- ВКЛАДКА 1: ЦЕХА И СМЕНЫ -->
+    <section id="tab-schedule">
+      <div class="card no-print" style="padding:12px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+          <div><label class="lbl">Подразделение (цех)</label><select id="selWorkshop" onchange="loadTasks()" class="inp" style="min-width:180px;"></select></div>
+          <div><label class="lbl">Смена</label><select id="selShift" onchange="loadTasks()" class="inp" style="min-width:160px;"></select></div>
+          <div>
+            <label class="lbl">Дата смены</label>
             <div style="display:flex;gap:4px;">
-              <button class="btn btn-light" onclick="shiftLogDate(-1)">◀</button>
-              <input type="date" id="logDate" onchange="loadLogistics()" style="font-weight:700;">
-              <button class="btn btn-light" onclick="shiftLogDate(1)">▶</button>
+              <button onclick="shiftDate(-1)" class="btn btn-light" style="padding:8px 10px;">◀</button>
+              <input id="selDate" type="date" onchange="loadTasks()" class="inp" style="width:145px;" />
+              <button onclick="shiftDate(1)" class="btn btn-light" style="padding:8px 10px;">▶</button>
             </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <span style="font-size:12px;font-weight:700;color:#475569;">Точка старта:</span>
-            <button type="button" id="btnStartWarehouse" class="btn btn-primary" style="padding:6px 10px;font-size:12px;" onclick="setRouteStartMode('warehouse')">🏭 Со склада</button>
-            <button type="button" id="btnStartMe" class="btn btn-light" style="padding:6px 10px;font-size:12px;" onclick="setRouteStartMode('me')">📍 С моего места</button>
-            <button type="button" class="btn btn-light" style="padding:6px 8px;font-size:12px;" onclick="editWarehouseAddress()" title="Изменить адрес склада">⚙️</button>
-          </div>
         </div>
-
-        <div class="card no-print" style="padding:10px 14px;margin-bottom:14px;background:#eff6ff;border-color:#bfdbfe;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;">
-            <button class="btn btn-light" style="padding:5px 10px;font-size:12px;background:#fff;" onclick="selectOrdersForRoute('my')">☑️ Мои рейсы</button>
-            <button class="btn btn-light" style="padding:5px 10px;font-size:12px;background:#fff;" onclick="selectOrdersForRoute('all')">☑️ Все выбранные/свободные</button>
-            <button class="btn btn-light" style="padding:5px 10px;font-size:12px;background:#fff;" onclick="selectOrdersForRoute('none')">Снять все</button>
-            <span id="routeStatsBadge" style="font-weight:700;color:#1e40af;"></span>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="buildLogisticsRoute()">🛣️ Построить маршрут</button>
-            <button class="btn btn-green hidden" id="btnOpenFullNav" style="padding:8px 12px;font-size:13px;" onclick="openFullYandexNavigator()">🧭 В Навигатор (весь рейс)</button>
-          </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button id="btnAutoPlan" onclick="autoPlanFromOrders()" class="btn btn-primary">⚡ Автоплан по заказам</button>
+          <button id="btnCopyYesterday" onclick="copyYesterday()" class="btn btn-light">📋 Копировать вчера</button>
+          <button id="btnRollover" onclick="rolloverTasks()" class="btn btn-amber">🔄 Перенести остатки на завтра</button>
+          <button onclick="window.print()" class="btn btn-light">🖨 Печать нарядов</button>
         </div>
-
-        <div class="card no-print" style="margin-bottom:16px;overflow:hidden;">
-          <div style="padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
-            <b>🗺️ Карта доставок и GPS водителей (Москва и МО)</b>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;">
-              <span>🏭 Склад</span>
-              <span>🟠 Свободен</span>
-              <span>🔵 В рейсе</span>
-              <span>🟢 Доставлен</span>
-              <span>🚚 Водитель (GPS)</span>
-            </div>
-          </div>
-          <div id="logisticsMap" style="width:100%;height:420px;background:#e2e8f0;"></div>
-        </div>
-
-        <h3 style="margin:0 0 10px;">📋 Мои забронированные заказы на рейс</h3>
-        <div id="myDeliveriesGrid" class="grid-cards" style="margin-bottom:22px;"></div>
-
-        <h3 style="margin:0 0 10px;">🆓 Свободные заказы на доставку (доступны для брони)</h3>
-        <div id="freeDeliveriesGrid" class="grid-cards"></div>
       </div>
-      <!-- Вкладка: Заказы, доставка и склад ГП -->
-      <div id="tab-fg" class="hidden">
-        <div class="card no-print" style="padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div id="workersGrid" class="grid-workers"></div>
+    </section>
+
+    <!-- ВКЛАДКА 2: ЗАКАЗЫ И СКЛАД ГП -->
+    <section id="tab-fg" class="hidden">
+      <div class="card" style="padding:16px;margin-bottom:16px;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="margin:0;">Журнал заказов и доставки</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <b>Журнал заказов и доставки</b>
-            <input type="date" id="fltSoDate" onchange="renderOrdersTable()" title="Фильтр по дате">
-            <input type="text" id="fltSoSearch" onkeyup="renderOrdersTable()" placeholder="Поиск (№, клиент, телефон, водитель)...">
-            <select id="fltSoStatus" onchange="renderOrdersTable()">
-              <option value="">Все статусы</option>
+            <select id="ordStatusFilter" onchange="renderFgAndOrders()" class="inp" style="width:165px;">
+              <option value="all">Все статусы</option>
+              <option value="new">Новые / В цех</option>
               <option value="reserved">В резерве</option>
-              <option value="preorder">В производство</option>
               <option value="shipped">Отгружен</option>
-              <option value="cancelled">Отменен</option>
             </select>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-light" onclick="exportOrdersCsv()">📥 Скачать Excel (CSV)</button>
-            <button class="btn btn-primary" onclick="openOrderModal(null)">+ Новый заказ</button>
+            <button onclick="exportOrdersCsv()" class="btn btn-light">📥 Скачать Excel (CSV)</button>
+            <button onclick="openOrderModal(null)" class="btn btn-primary">+ Новый заказ</button>
           </div>
         </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>№ / Дата</th>
+                <th>Доставка / Водитель</th>
+                <th>Клиент / Адрес</th>
+                <th>Кресло / Цвет / Комплект.</th>
+                <th class="tr">Сумма / Долг</th>
+                <th class="tc">Статус</th>
+                <th class="tr">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
 
-        <div class="card" style="padding:16px;margin-bottom:16px;">
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>№ / Дата</th>
-                  <th>Клиент / Тел.</th>
-                  <th>Кресло / Цвет / Комплект.</th>
-                  <th class="tc">Шт.</th>
-                  <th>Доставка и адрес</th>
-                  <th class="tr">Сумма / Оплата</th>
-                  <th>Менеджер / Водитель</th>
-                  <th class="tc">Статус</th>
-                  <th class="tc no-print">Действия</th>
-                </tr>
-              </thead>
-              <tbody id="soOrdersBody"></tbody>
-            </table>
+      <div class="card" style="padding:16px;">
+        <h3 style="margin-top:0;">Свободные остатки склада готовой продукции (ГП)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">Всего</th><th class="tc">Резерв</th><th class="tc">Свободно</th></tr></thead>
+            <tbody id="fgStockBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <!-- ВКЛАДКА 3: ЛОГИСТИКА И РЕЙСЫ -->
+    <section id="tab-logistics" class="hidden">
+      <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <b>Дата доставки:</b>
+          <button onclick="shiftLogDate(-1)" class="btn btn-light" style="padding:6px 10px;">◀</button>
+          <input id="logDate" type="date" onchange="selectedRouteOrderIds.clear();loadLogistics()" class="inp" style="width:145px;" />
+          <button onclick="shiftLogDate(1)" class="btn btn-light" style="padding:6px 10px;">▶</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span style="font-size:12px;color:#475569;">Точка старта:</span>
+          <button id="btnStartWarehouse" onclick="setRouteStartMode('warehouse')" class="btn btn-primary">🏭 Со склада</button>
+          <button id="btnStartMe" onclick="setRouteStartMode('me')" class="btn btn-light">📍 С моего места</button>
+          <button onclick="editWarehouseAddress()" class="btn btn-light" title="Изменить адрес склада">⚙️</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button onclick="selectOrdersForRoute('my')" class="btn btn-light">☑️ Мои рейсы</button>
+          <button onclick="selectOrdersForRoute('all')" class="btn btn-light">☑️ Все доступные</button>
+          <button onclick="selectOrdersForRoute('none')" class="btn btn-light">Снять все</button>
+          <button onclick="buildLogisticsRoute()" class="btn btn-primary">🛣 Построить маршрут</button>
+          <button id="btnOpenFullNav" onclick="openFullYandexNavigator()" class="btn btn-green hidden">🧭 В Навигатор</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px;margin-bottom:16px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <b>🗺 Карта доставок и GPS водителей (Москва и МО)</b>
+          <span id="routeStatsBadge" style="font-size:12px;font-weight:700;color:#1d4ed8;"></span>
+          <span style="font-size:11px;color:#64748b;">🏭 Склад • 🟠 Свободен • 🔵 В рейсе • 🟢 Доставлен • 🚚 Водитель (GPS)</span>
+        </div>
+        <div id="logisticsMap" style="width:100%;height:380px;border-radius:10px;background:#e2e8f0;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3 style="margin-top:0;">📋 Мои забронированные заказы на рейс</h3>
+          <div id="myDeliveriesGrid" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+        <div>
+          <h3 style="margin-top:0;">🆓 Свободные заказы на доставку (доступны для брони)</h3>
+          <div id="freeDeliveriesGrid" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 4: МАТЕРИАЛЫ И ТЕХКАРТЫ -->
+    <section id="tab-mat" class="hidden">
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;">Новый материал в справочник</h3>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div><label class="lbl">Название</label><input id="matName" class="inp" placeholder="Экокожа чёрная" /></div>
+            <div>
+              <label class="lbl">Категория</label>
+              <select id="matCat" class="inp"><option>Обивка</option><option>Каркас</option><option>Комплектующие</option><option>Упаковка</option></select>
+            </div>
+            <div>
+              <label class="lbl">Ед. изм.</label>
+              <select id="matUnit" class="inp"><option>м</option><option>шт</option><option>кг</option></select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end;">
+            <div style="flex:1;"><label class="lbl">Мин. остаток</label><input id="matMin" type="number" step="0.1" class="inp" value="10" /></div>
+            <button onclick="addMaterial()" class="btn btn-primary">+ В справочник</button>
           </div>
         </div>
 
         <div class="card" style="padding:16px;">
-          <h3 style="margin-top:0;">Свободные остатки склада готовой продукции (ГП)</h3>
-          <div style="max-height:240px;overflow-y:auto;">
-            <table>
-              <thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">Всего</th><th class="tc">Резерв</th><th class="tc" style="color:#15803d;">Свободно</th></tr></thead>
-              <tbody id="fgStockBody"></tbody>
-            </table>
+          <h3 style="margin-top:0;">Техкарты (нормы автосписания на 1 кресло)</h3>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div><label class="lbl">Модель</label><select id="bomModel" onchange="onBomModelChange()" class="inp"></select></div>
+            <div><label class="lbl">Обивка / цвет</label><select id="bomVariant" class="inp"></select></div>
+            <div><label class="lbl">Материал</label><select id="bomMat" class="inp"></select></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end;">
+            <div style="flex:1;"><label class="lbl">Норма на 1 кресло</label><input id="bomQty" type="number" step="0.01" class="inp" value="1.5" /></div>
+            <button onclick="addBomLine()" class="btn btn-primary">+ В техкарту</button>
           </div>
         </div>
       </div>
 
-      <!-- Вкладка: Материалы и техкарты -->
-      <div id="tab-mat" class="hidden">
-        <div class="grid-2" style="margin-bottom:16px;">
-          <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;">Новый материал / Приход от поставщика</h3>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e2e8f0;">
-              <div style="display:flex;gap:8px;">
-                <input type="text" id="mName" placeholder="Название (напр. Экокожа чёрная)" style="flex:2;">
-                <select id="mCat" style="flex:1;"><option>Обивка</option><option>Каркас</option><option>Комплектующие</option><option>Упаковка</option></select>
-                <select id="mUnit" style="width:75px;"><option>м</option><option>шт.</option><option>кг</option></select>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <input type="number" id="mInitQty" step="0.01" placeholder="Нач. остаток" style="flex:1;">
-                <input type="number" id="mMinQty" step="0.01" placeholder="Мин. запас" style="flex:1;">
-                <button class="btn btn-primary" onclick="addMaterial()">+ В справочник</button>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select id="inMatSel" style="flex:2;"></select>
-              <input type="number" id="inMatQty" step="0.01" placeholder="+ Приход" style="width:105px;">
-              <button class="btn btn-green" style="padding:8px 12px;" onclick="receiveMaterial()">Оприходовать</button>
-            </div>
-          </div>
-
-          <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;">Техкарты (нормы автосписания на 1 кресло)</h3>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
-              <div style="display:flex;gap:8px;">
-                <select id="bomModel" onchange="onBomModelChange()" style="flex:1;"></select>
-                <select id="bomVar" style="flex:1;"></select>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <select id="bomMat" style="flex:2;"></select>
-                <input type="number" id="bomQty" step="0.001" placeholder="Норма (напр. 1.8)" style="width:130px;">
-                <button class="btn btn-primary" onclick="addBomItem()">+ В техкарту</button>
-              </div>
-            </div>
-            <div style="max-height:150px;overflow-y:auto;">
-              <table><thead><tr><th>Модель / Вариант</th><th>Материал</th><th class="tc">Норма</th><th></th></tr></thead><tbody id="bomBody"></tbody></table>
-            </div>
-          </div>
-        </div>
+      <div class="grid-2">
         <div class="card" style="padding:16px;">
           <h3 style="margin-top:0;">Текущие остатки склада материалов</h3>
-          <table><thead><tr><th>Категория</th><th>Наименование материала</th><th class="tc">Остаток</th><th class="tc">Мин. порог</th><th class="tc">Статус</th></tr></thead><tbody id="matStockBody"></tbody></table>
-        </div>
-      </div>
-            <!-- Вкладка: Отчет, Зарплата и ABC -->
-      <div id="tab-report" class="hidden">
-        <div class="card no-print" style="padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-            <b>Период расчёта:</b>
-            <input type="date" id="repDateFrom" onchange="loadAnalytics()" style="font-weight:700;">
-            <span>—</span>
-            <input type="date" id="repDateTo" onchange="loadAnalytics()" style="font-weight:700;">
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            <button type="button" class="btn btn-light" style="padding:5px 10px;font-size:12px;" onclick="setReportPeriodPreset('today')">📅 Сегодня (смена)</button>
-            <button type="button" class="btn btn-light" style="padding:5px 10px;font-size:12px;" onclick="setReportPeriodPreset('p1')">1–15 число</button>
-            <button type="button" class="btn btn-light" style="padding:5px 10px;font-size:12px;" onclick="setReportPeriodPreset('p2')">16–конец мес.</button>
-            <button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:12px;" onclick="setReportPeriodPreset('month')">Весь месяц</button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;">💰 Выработка и сдельная зарплата</h3>
-            <p style="font-size:12px;color:#64748b;margin-top:0;">К выплате начисляется за принятые ОТК единицы (в скобках — ожидает проверки ОТК)</p>
-            <div style="overflow-x:auto;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Сотрудник</th>
-                    <th class="tc">План</th>
-                    <th class="tc">Выполн.</th>
-                    <th class="tc">Принято ОТК</th>
-                    <th class="tr" style="color:#15803d;">Начислено (₽)</th>
-                  </tr>
-                </thead>
-                <tbody id="repWorkersBody"></tbody>
-              </table>
-            </div>
-            <div id="repWorkerDetailBox" style="margin-top:14px;"></div>
-          </div>
-
-                    <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;margin-bottom:4px;">ABC-анализ по модели, обивке и цвету</h3>
-            <p style="font-size:12px;color:#64748b;margin-top:0;"><b>A</b> — хиты (дают 80% выпуска, держать на складе) | <b>B</b> — средние (15%) | <b>C</b> — редкие (5%, делать под заказ)</p>
-            <div style="overflow-x:auto;">
-              <table><thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">План</th><th class="tc">Принято</th><th class="tc">Доля</th><th class="tc">Накоп. %</th><th class="tc">Группа</th></tr></thead><tbody id="repAbcBody"></tbody></table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Вкладка: Прогноз 7 дней -->
-      <div id="tab-forecast" class="hidden">
-        <div class="card" style="padding:16px;">
-          <h3 style="margin-top:0;margin-bottom:4px;">Прогноз выпуска на ближайшие 7 дней</h3>
           <div style="overflow-x:auto;">
-            <table><thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">Прошлая нед.</th><th class="tc">Средн. 3 нед.</th><th class="tc">Тренд</th><th class="tc" style="background:#dbeafe;">Прогноз 7 дн.</th><th class="tc">В плане</th><th class="tc" style="color:#b91c1c;">Допланировать</th></tr></thead><tbody id="fcBody"></tbody></table>
+            <table><thead><tr><th>Наименование</th><th>Категория</th><th class="tc">Остаток</th><th class="tc">Мин. порог</th><th class="tr">Движение</th></tr></thead><tbody id="matBody"></tbody></table>
           </div>
+        </div>
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;">Действующие нормы расхода (BOM)</h3>
+          <div style="overflow-x:auto;">
+            <table><thead><tr><th>Модель</th><th>Вариант</th><th>Материал</th><th class="tc">Норма</th><th class="tc"></th></tr></thead><tbody id="bomBody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ВКЛАДКА 5: ОТЧЕТ, ЗАРПЛАТА И ABC-АНАЛИЗ -->
+    <section id="tab-report" class="hidden">
+      <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <b>Период расчёта:</b>
+          <input id="repDateFrom" type="date" onchange="loadAnalytics()" class="inp" style="width:145px;" />
+          <span>—</span>
+          <input id="repDateTo" type="date" onchange="loadAnalytics()" class="inp" style="width:145px;" />
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button onclick="setReportPeriodPreset('today')" class="btn btn-light">📅 Сегодня (смена)</button>
+          <button onclick="setReportPeriodPreset('p1')" class="btn btn-light">1–15 число</button>
+          <button onclick="setReportPeriodPreset('p2')" class="btn btn-light">16–конец мес.</button>
+          <button onclick="setReportPeriodPreset('month')" class="btn btn-primary">Весь месяц</button>
         </div>
       </div>
 
-      <!-- Вкладка: Справочники -->
-      <div id="tab-catalog" class="hidden">
-        <div class="grid-2">
-          <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;">Добавить вариант обивки и сотрудника</h3>
-            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid #e2e8f0;">
-              <select id="catModelSel"></select>
-              <div style="display:flex;gap:8px;">
-                <input type="text" id="newVarInp" placeholder="Новый вариант обивки и цвета" style="flex:1;">
-                <button class="btn btn-primary" onclick="addVariant()">Добавить</button>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;gap:8px;">
-                <input type="text" id="nwName" placeholder="Имя сотрудника" style="flex:2;">
-                <input type="text" id="nwPin" maxlength="4" placeholder="PIN" style="flex:1;">
-              </div>
-              <div style="display:flex;gap:8px;">
-                <select id="nwWorkshop" style="flex:2;"></select>
-                <select id="nwRole" style="flex:1;"><option value="worker">Мастер цеха</option><option value="driver">Водитель / Курьер</option><option value="otk">ОТК</option><option value="admin">Офис / Рук.</option></select>
-                <input type="number" id="nwLimit" placeholder="Норма/день" style="width:110px;">
-              </div>
-              <button class="btn btn-primary" onclick="addWorker()">+ Добавить сотрудника</button>
-            </div>
-          </div>
-          <div class="card" style="padding:16px;">
-            <h3 style="margin-top:0;">Штат и PIN-коды</h3>
-            <div style="overflow-x:auto;">
-              <table><thead><tr><th>Сотрудник</th><th>Подразделение</th><th>PIN</th><th class="tc">Норма</th><th class="tc">Доступ</th></tr></thead><tbody id="catWorkersBody"></tbody></table>
-            </div>
-          </div>
-        </div>
-      </div>
-            <div class="card" style="padding:16px;margin-top:16px;">
-          <h3 style="margin-top:0;margin-bottom:6px;">💰 Справочник сдельных расценок по моделям (₽ за 1 шт.)</h3>
-          <p style="font-size:12px;color:#64748b;margin-top:0;">Укажите цех, модель (при необходимости — конкретный вариант или сотрудника) и ставку за 1 кресло:</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <select id="prWorkshop" onchange="loadPieceRates()" style="flex:1;min-width:150px;"></select>
-            <select id="prModel" onchange="onPrModelChange()" style="flex:2;min-width:170px;"></select>
-            <select id="prVariant" style="flex:2;min-width:170px;"></select>
-            <select id="prWorker" style="flex:1;min-width:140px;"></select>
-            <input type="number" id="prRateInp" step="10" placeholder="Ставка ₽" style="width:110px;font-weight:700;">
-            <button class="btn btn-primary" onclick="savePieceRate()">Сохранить тариф</button>
-          </div>
-          <div style="max-height:260px;overflow-y:auto;">
+      <div class="grid-2">
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;margin-bottom:4px;">💰 Выработка и сдельная зарплата</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:0;">К выплате начисляется за принятые ОТК единицы (в скобках — ожидает проверки ОТК)</p>
+          <div style="overflow-x:auto;">
             <table>
-              <thead><tr><th>Подразделение</th><th>Модель кресла</th><th>Уточнение (вариант / мастер)</th><th class="tr">Ставка за 1 шт.</th><th class="tc"></th></tr></thead>
-              <tbody id="prRatesBody"></tbody>
+              <thead><tr><th>Сотрудник</th><th class="tc">План</th><th class="tc">Выполн.</th><th class="tc">Принято ОТК</th><th class="tr">Начислено (₽)</th></tr></thead>
+              <tbody id="repWorkersBody"></tbody>
+            </table>
+          </div>
+          <div id="repWorkerDetailBox"></div>
+        </div>
+
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;margin-bottom:4px;">ABC-анализ по модели, обивке и цвету</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:0;"><b>A</b> — хиты (дают 80% выпуска, держать на складе) | <b>B</b> — средние (15%) | <b>C</b> — редкие (5%, делать под заказ)</p>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">План</th><th class="tc">Принято</th><th class="tc">Доля</th><th class="tc">Накоп. %</th><th class="tc">Группа</th></tr></thead>
+              <tbody id="repAbcBody"></tbody>
             </table>
           </div>
         </div>
-    </main>
-  </div>
+      </div>
+    </section>
 
-  <!-- Модальное окно задания в цеху -->
-  <div id="taskModal" class="modal-bg hidden no-print">
-    <div class="card" style="max-width:430px;width:100%;padding:22px;">
-      <h3 id="modalTitle" style="margin:0 0 4px;">Новое задание</h3>
-      <p id="modalSub" style="margin:0 0 14px;font-size:12px;color:#64748b;"></p>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <label><b>1. Модель кресла:</b><br><select id="fModel" onchange="onModalModelChange()" style="width:100%;margin-top:4px;"></select></label>
-        <label><b>2. Обивка и цвет:</b><br><select id="fVariant" style="width:100%;margin-top:4px;"></select></label>
-        <label><b>3. План (шт.):</b><br><input type="number" id="fQty" min="1" max="50" value="1" style="width:100%;margin-top:4px;font-weight:700;"></label>
-        <div id="reasonBox" class="hidden" style="background:#fef2f2;border:1px solid #fca5a5;padding:10px;border-radius:8px;">
-          <label style="font-size:12px;font-weight:700;color:#b91c1c;">⚠️ Прошло более 3 часов. Причина изменения (обязательно):</label>
-          <textarea id="fReason" rows="2" placeholder="Укажите причину правки..." style="width:100%;margin-top:4px;border-color:#fca5a5;"></textarea>
+    <!-- ВКЛАДКА 6: ПРОГНОЗ 7 ДН. -->
+    <section id="tab-forecast" class="hidden">
+      <div class="card" style="padding:16px;">
+        <h3 style="margin-top:0;">Прогноз выпуска на ближайшие 7 дней</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Модель</th><th>Обивка и цвет</th><th class="tc">Прошлая нед.</th><th class="tc">Средн. 3 нед.</th><th class="tc">Тренд</th><th class="tc">Прогноз 7 дн.</th><th class="tc">В плане</th><th class="tc">Допланировать</th></tr></thead>
+            <tbody id="fcBody"></tbody>
+          </table>
         </div>
-        <p id="modalErr" style="color:#dc2626;font-size:12px;font-weight:700;margin:0;"></p>
-        <div style="display:flex;gap:8px;margin-top:6px;">
-          <button class="btn btn-primary" style="flex:1;" onclick="saveTask()">Сохранить</button>
-          <button class="btn btn-red hidden" id="btnDelTask" onclick="deleteTask()">Удалить</button>
-          <button class="btn btn-light" onclick="closeModal()">Отмена</button>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 7: СПРАВОЧНИКИ -->
+    <section id="tab-catalog" class="hidden">
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;">Модели кресел и варианты обивки</h3>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="catModelName" class="inp" placeholder="Новая модель (напр. Атлант-3)" />
+            <button onclick="addModel()" class="btn btn-primary">+ Модель</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <select id="catModel" class="inp"></select>
+            <input id="catVariantName" class="inp" placeholder="Обивка и цвет (напр. велюр серый)" />
+            <button onclick="addVariant()" class="btn btn-green">+ Вариант</button>
+          </div>
         </div>
+
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;">Приём нового сотрудника в штат</h3>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div><label class="lbl">ФИО сотрудника</label><input id="catWName" class="inp" placeholder="Иванов Иван" /></div>
+            <div><label class="lbl">PIN-код</label><input id="catWPin" class="inp" placeholder="1234" /></div>
+            <div>
+              <label class="lbl">Роль</label>
+              <select id="catWRole" class="inp">
+                <option value="worker">Мастер цеха</option>
+                <option value="driver">Водитель / Курьер</option>
+                <option value="otk">ОТК / Старший мастер</option>
+                <option value="admin">Руководитель</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end;">
+            <div style="flex:1;"><label class="lbl">Цех (для мастера)</label><select id="catWorkshop" class="inp"></select></div>
+            <div style="width:110px;"><label class="lbl">Норма/день</label><input id="catWNorm" type="number" class="inp" placeholder="8" /></div>
+            <button onclick="addWorker()" class="btn btn-primary">+ Добавить</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;">Штат и PIN-коды</h3>
+          <div style="overflow-x:auto;">
+            <table><thead><tr><th>Сотрудник</th><th>Роль</th><th>Подразделение</th><th class="tc">PIN</th><th class="tr">Доступ</th></tr></thead><tbody id="catWorkersBody"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px;">
+          <h3 style="margin-top:0;margin-bottom:4px;">💰 Справочник сдельных расценок по моделям (₽ за 1 шт.)</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:0;">Укажите цех, модель (при необходимости — вариант или мастера) и ставку за 1 кресло:</p>
+          <div class="grid-3" style="margin-bottom:8px;">
+            <select id="prWorkshop" class="inp"></select>
+            <select id="prModel" onchange="onPrModelChange()" class="inp"></select>
+            <select id="prVariant" class="inp"></select>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <select id="prWorker" class="inp"></select>
+            <input id="prRateInp" type="number" class="inp" style="width:130px;" placeholder="Ставка ₽" />
+            <button onclick="savePieceRate()" class="btn btn-green">Сохранить тариф</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table><thead><tr><th>Цех</th><th>Модель</th><th>Уточнение</th><th class="tr">Ставка</th><th class="tc"></th></tr></thead><tbody id="prRatesBody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<!-- МОДАЛЬНОЕ ОКНО: НОВОЕ / ИЗМЕНИТЬ ЗАДАНИЕ В ЦЕХ -->
+<div id="taskModal" class="modal-bg hidden">
+  <div class="card" style="width:100%;max-width:440px;padding:20px;">
+    <h3 id="modalTitle" style="margin:0 0 4px;">Новое задание</h3>
+    <div id="modalWorkerName" style="font-size:13px;color:#2563eb;font-weight:700;margin-bottom:14px;"></div>
+
+    <div style="margin-bottom:10px;">
+      <label class="lbl">1. Модель кресла</label>
+      <select id="mModel" onchange="onModalModelChange()" class="inp"></select>
+    </div>
+    <div style="margin-bottom:10px;">
+      <label class="lbl">2. Обивка и цвет</label>
+      <select id="mVariant" class="inp"></select>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label class="lbl">3. Количество кресел (разложится по отдельным слотам)</label>
+      <input id="mQty" type="number" min="1" max="30" value="1" class="inp" />
+    </div>
+
+    <div id="modalErr" style="color:#dc2626;font-size:12px;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;">
+      <div><button id="btnDelTask" onclick="deleteTask()" class="btn btn-red hidden">Удалить</button></div>
+      <div style="display:flex;gap:8px;">
+        <button onclick="closeModal()" class="btn btn-light">Отмена</button>
+        <button onclick="saveTask()" class="btn btn-primary">Сохранить</button>
       </div>
     </div>
   </div>
-  <!-- Полная карточка заказа -->
-  <div id="orderModal" class="modal-bg hidden">
-    <div class="card" style="max-width:760px;width:100%;padding:20px;margin:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h3 id="omTitle" style="margin:0;">Карточка заказа</h3>
-        <button class="btn btn-dark no-print" onclick="window.print()">🖨️ Печать квитанции</button>
-      </div>
+</div>
 
-      <div class="sec-title">1. Основные данные и ответственные</div>
-      <div class="form-grid">
-        <label>№ Заказа<br><input type="text" id="oNum" placeholder="№" style="width:100%;"></label>
-        <label>Дата заказа<br><input type="date" id="oDate" style="width:100%;"></label>
-        <label>Менеджер<br><input type="text" id="oMgr" placeholder="ФИО менеджера" style="width:100%;"></label>
-        <label>Водитель (курьер)<br><select id="oDrvSel" style="width:100%;"></select></label>
-        <label>Источник обращения<br><input type="text" id="oSrc" list="srcList" placeholder="Авито, Сайт, Ozon..." style="width:100%;"></label>
-        <datalist id="srcList"><option value="Авито"><option value="Сайт"><option value="Ozon"><option value="Wildberries"><option value="Звонок / Рекомендация"></datalist>
-      </div>
+<!-- МОДАЛЬНОЕ ОКНО: КАРТОЧКА ЗАКАЗА КЛИЕНТА -->
+<div id="orderModal" class="modal-bg hidden">
+  <div class="card" style="width:100%;max-width:780px;padding:20px;max-height:92vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 id="orderModalTitle" style="margin:0;">Карточка заказа</h3>
+      <button onclick="printOrderReceipt()" class="btn btn-light">🖨 Печать квитанции</button>
+    </div>
 
-      <div class="sec-title">2. Клиент и состав заказа</div>
-      <div class="form-grid">
-        <label>Дата доставки<br><input type="date" id="oDelivDate" style="width:100%;font-weight:700;"></label>
-        <label>Клиент<br><input type="text" id="oCust" placeholder="Имя покупателя" style="width:100%;"></label>
-        <label>Номер телефона<br><input type="text" id="oPhone" placeholder="+7 (___) ___-__-__" style="width:100%;"></label>
-        <label>Название кресла<br><select id="oModel" onchange="onOrderModelChange()" style="width:100%;"></select></label>
-        <label>Цвет и обивка<br><select id="oVar" style="width:100%;"></select></label>
-        <label>Комплектация<br><input type="text" id="oCfg" list="cfgList" placeholder="Стандарт / Подушки..." style="width:100%;"></label>
-        <datalist id="cfgList"><option value="Стандарт"><option value="С подушками"><option value="Усиленный механизм"><option value="Индивидуальная"></datalist>
-        <label>Кол-во (шт.)<br><input type="number" id="oQty" min="1" value="1" oninput="recalcOrderTotal()" style="width:100%;font-weight:700;"></label>
-        <label>Цена за ед. (₽)<br><input type="number" id="oPrice" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-        <label>Доставка (₽)<br><input type="number" id="oDeliv" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-      </div>
+    <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">1. Основные данные и ответственные</div>
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div><label class="lbl">№ Заказа *</label><input id="oNum" class="inp" /></div>
+      <div><label class="lbl">Дата заказа</label><input id="oOrderDate" type="date" class="inp" /></div>
+      <div><label class="lbl">Менеджер</label><input id="oManager" class="inp" /></div>
+      <div><label class="lbl">Водитель (из штата)</label><select id="oDriverSel" class="inp"></select></div>
+      <div><label class="lbl">Или имя водителя вручную</label><input id="oDriver" class="inp" /></div>
+      <div><label class="lbl">Источник обращения</label><input id="oLeadSource" class="inp" placeholder="Сайт / Авито / Телефон" /></div>
+    </div>
 
-      <div class="sec-title">3. Адрес и время доставки</div>
-      <div style="margin-bottom:8px;position:relative;">
-        <label style="font-weight:700;color:#1d4ed8;">🔍 Умный поиск адреса по каталогу (начните вводить улицу и дом):<br>
-                <input type="text" id="oAddrSuggest" oninput="onAddrSuggestInput()" onchange="onAddrSuggestCommit()" autocomplete="off" placeholder="Например: Москва, Преображенская площадь, 8..." style="width:100%;border-color:#93c5fd;background:#eff6ff;margin-top:4px;">
-        </label>
-        <div id="addrSuggestDropdown" class="hidden" style="position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #93c5fd;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,0.15);z-index:100;max-height:200px;overflow-y:auto;"></div>
-      </div>
-      <div class="form-grid">
-        <label>Город доставки<br><input type="text" id="oCity" placeholder="Город" style="width:100%;"></label>
-        <label>Улица<br><input type="text" id="oStreet" placeholder="Улица" style="width:100%;"></label>
-        <label>№ дома<br><input type="text" id="oHouse" placeholder="Дом" style="width:100%;"></label>
-        <label>Корпус<br><input type="text" id="oBldg" placeholder="Корп./Стр." style="width:100%;"></label>
-        <label>Подъезд<br><input type="text" id="oEntr" placeholder="Подъезд" style="width:100%;"></label>
-        <label>Этаж<br><input type="text" id="oFloor" placeholder="Этаж" style="width:100%;"></label>
-        <label>Квартира<br><input type="text" id="oApt" placeholder="Кв./Офис" style="width:100%;"></label>
-        <label>Время доставки<br><input type="text" id="oTime" placeholder="напр. 14:00 - 18:00" style="width:100%;"></label>
-      </div>
-      <div style="margin-top:8px;">
-        <label>Комментарий к заказу и доставке<br><input type="text" id="oComm" placeholder="Домофон, пропуск, особенности подъезда..." style="width:100%;"></label>
-      </div>
+    <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">2. Клиент и состав заказа</div>
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div><label class="lbl">Дата доставки</label><input id="oDelivDate" type="date" class="inp" /></div>
+      <div><label class="lbl">Клиент *</label><input id="oCustName" class="inp" /></div>
+      <div><label class="lbl">Номер телефона</label><input id="oCustPhone" class="inp" placeholder="+7..." /></div>
+      <div><label class="lbl">Модель кресла *</label><select id="oModel" onchange="onOrderModelChange()" class="inp"></select></div>
+      <div><label class="lbl">Цвет и обивка *</label><select id="oVariant" class="inp"></select></div>
+      <div><label class="lbl">Комплектация</label><input id="oConfig" class="inp" value="Стандарт" /></div>
+      <div><label class="lbl">Кол-во (шт.) *</label><input id="oQty" type="number" min="1" value="1" oninput="recalcOrderFinance()" class="inp" /></div>
+      <div><label class="lbl">Цена за ед. (₽)</label><input id="oUnitPrice" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
+      <div><label class="lbl">Доставка (₽)</label><input id="oDelivCost" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">3. Адрес и время доставки</div>
+    <div style="margin-bottom:8px;">
+      <label class="lbl">🔍 Умный поиск адреса (начните вводить улицу и дом)</label>
+      <input id="oAddrSuggest" class="inp" placeholder="Например: Москва, Тверская 12" oninput="onAddrSuggestInput()" onchange="onAddrSuggestCommit()" />
+    </div>
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div><label class="lbl">Город</label><input id="oCity" class="inp" value="Москва" /></div>
+      <div><label class="lbl">Улица</label><input id="oStreet" class="inp" /></div>
+      <div><label class="lbl">№ дома</label><input id="oHouse" class="inp" /></div>
+      <div><label class="lbl">Корпус / стр.</label><input id="oBldg" class="inp" /></div>
+      <div><label class="lbl">Подъезд</label><input id="oEntr" class="inp" /></div>
+      <div><label class="lbl">Этаж</label><input id="oFloor" class="inp" /></div>
+      <div><label class="lbl">Квартира / офис</label><input id="oApt" class="inp" /></div>
+      <div><label class="lbl">Время доставки</label><input id="oDelivTime" class="inp" value="10:00-18:00" /></div>
+      <div><label class="lbl">Комментарий</label><input id="oComment" class="inp" /></div>
+    </div>
 
-      <div class="sec-title">4. Оплата, взаиморасчеты и касса водителя</div>
-      <div class="form-grid">
-        <label>Наличные (₽)<br><input type="number" id="oCash" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-        <label>Карта (₽)<br><input type="number" id="oCard" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-        <label>На счёт (₽)<br><input type="number" id="oBank" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-        <label>Сдано наличных (₽)<br><input type="number" id="oHanded" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-        <label>Расходы наличка (₽)<br><input type="number" id="oExp" min="0" step="10" value="0" oninput="recalcOrderTotal()" style="width:100%;"></label>
-      </div>
-
-      <div id="oSummaryBox" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-top:10px;font-size:13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"></div>
-      <p id="omErr" style="color:#dc2626;font-size:12px;font-weight:700;margin:6px 0 0;"></p>
-
-      <div class="no-print" style="display:flex;gap:8px;margin-top:12px;">
-        <button class="btn btn-primary" style="flex:1;" onclick="saveOrderModal()">Сохранить заказ</button>
-        <button class="btn btn-light" onclick="closeOrderModal()">Закрыть</button>
+    <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">4. Оплата, взаиморасчеты и касса водителя</div>
+    <div class="grid-3" style="margin-bottom:10px;">
+      <div><label class="lbl">Наличные (₽)</label><input id="oPayCash" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
+      <div><label class="lbl">Карта (₽)</label><input id="oPayCard" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
+      <div><label class="lbl">На счёт (₽)</label><input id="oPayBank" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
+      <div><label class="lbl">Сдано наличных (₽)</label><input id="oCashHanded" type="number" value="0" class="inp" /></div>
+      <div><label class="lbl">Расходы наличка (₽)</label><input id="oCashExp" type="number" value="0" class="inp" /></div>
+      <div style="background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;font-size:12px;">
+        <div>Итого: <b id="oTotalSum">0</b> ₽</div>
+        <div>Оплачено: <b id="oTotalPaid" style="color:#15803d;">0</b> ₽</div>
+        <div>Остаток к оплате: <b id="oDebtSum" style="color:#dc2626;">0</b> ₽</div>
       </div>
     </div>
-  </div>
 
-      <script src="app.js?v=22"></script>
+    <div id="orderModalErr" style="color:#dc2626;font-size:12px;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button onclick="closeOrderModal()" class="btn btn-light">Закрыть</button>
+      <button onclick="saveOrderModal()" class="btn btn-primary">Сохранить заказ</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=23"></script>
 </body>
 </html>
