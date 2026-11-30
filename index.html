@@ -38,6 +38,8 @@
     .spinner { width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media print { .no-print { display: none !important; } body { background: #fff; } .card { border: none; box-shadow: none; } }
+      .suggest-wrap { position: relative; }
+    .suggest-wrap ymaps[class*="search__suggest"] { position: absolute !important; top: 100% !important; left: 0 !important; right: 0 !important; z-index: 9999 !important; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -427,9 +429,9 @@
       <div><label class="lbl">Доставка (₽)</label><input id="oDelivCost" type="number" value="0" oninput="recalcOrderFinance()" class="inp" /></div>
     </div>
     <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">3. Адрес и время доставки</div>
-    <div style="margin-bottom:8px;">
+    <div id="oAddrSuggestWrap" class="suggest-wrap" style="margin-bottom:8px;">
       <label class="lbl">🔍 Умный поиск адреса (начните вводить улицу и дом)</label>
-      <input id="oAddrSuggest" class="inp" placeholder="Например: Москва, Тверская 12" oninput="onAddrSuggestInput()" onchange="onAddrSuggestCommit()" />
+      <input id="oAddrSuggest" class="inp" autocomplete="off" placeholder="Например: Москва, Тверская 12" oninput="onAddrSuggestInput()" onchange="onAddrSuggestCommit()" />
     </div>
     <div class="grid-3" style="margin-bottom:12px;">
       <div><label class="lbl">Город</label><input id="oCity" class="inp" value="Москва" /></div>
