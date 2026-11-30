@@ -437,9 +437,9 @@ function openModal(workerId, slot, taskId) {
   state.modalWorker = state.workers.find(w => w.id === workerId);
   state.modalSlot = slot;
   state.editingTask = taskId ? state.tasks.find(t => String(t.id) === String(taskId)) : null;
-  el('modalTitle').innerText = state.editingTask ? 'Изменить задание' : 'Новое задание (Слот #' + slot + ')';
-  el('modalWorkerName').innerText = 'Мастер: ' + state.modalWorker.name;
-  el('modalErr').innerText = '';
+  if (el('modalTitle')) el('modalTitle').innerText = state.editingTask ? 'Изменить задание' : 'Новое задание (Слот #' + slot + ')';
+  if (el('modalWorkerName')) el('modalWorkerName').innerText = 'Мастер: ' + state.modalWorker.name;
+  if (el('modalErr')) el('modalErr').innerText = '';
 
   const allowedIds = state.allowances.filter(a => a.worker_id === workerId).map(a => a.model_id);
   const availModels = allowedIds.length ? state.models.filter(m => allowedIds.includes(m.id)) : state.models;
