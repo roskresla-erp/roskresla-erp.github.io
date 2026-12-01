@@ -1905,5 +1905,24 @@ document.addEventListener('click', e => {
     drop.classList.add('hidden');
   }
 });
-  
+ function printOrderReceipt() {
+  const mName = (state.models.find(m => m.id === Number(el('oModel').value)) || {}).name || '—';
+  const vName = (state.variants.find(v => v.id === Number(el('oVariant').value)) || {}).variant_name || '—';
+  const addr = [el('oCity').value, el('oStreet').value, el('oHouse').value ? 'д.' + el('oHouse').value : '', el('oBldg').value ? 'корп.' + el('oBldg').value : '', el('oApt').value ? 'кв.' + el('oApt').value : ''].filter(Boolean).join(', ');
+  const w = window.open('', '_blank', 'width=720,height=600');
+  w.document.write(
+    '<html><head><title>Квитанция ' + el('oNum').value + '</title><style>body{font-family:sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #333;padding:8px;text-align:left;}</style></head><body>' +
+    '<h2>ROSKRESLA — Товарный чек / Квитанция к заказу № ' + el('oNum').value + '</h2>' +
+    '<p><b>Дата заказа:</b> ' + el('oOrderDate').value + ' | <b>Дата доставки:</b> ' + el('oDelivDate').value + ' (' + el('oDelivTime').value + ')</p>' +
+    '<p><b>Покупатель:</b> ' + el('oCustName').value + ' • Тел.: ' + el('oCustPhone').value + '</p>' +
+    '<p><b>Адрес доставки:</b> ' + addr + '</p>' +
+    '<table><tr><th>Наименование</th><th>Обивка / цвет</th><th>Комплектация</th><th>Кол-во</th><th>Цена</th><th>Доставка</th><th>Итого</th></tr>' +
+    '<tr><td>' + mName + '</td><td>' + vName + '</td><td>' + el('oConfig').value + '</td><td>' + el('oQty').value + '</td><td>' + el('oUnitPrice').value + ' ₽</td><td>' + el('oDelivCost').value + ' ₽</td><td><b>' + el('oTotalSum').innerText + ' ₽</b></td></tr></table>' +
+    '<p><b>Оплачено:</b> ' + el('oTotalPaid').innerText + ' ₽ | <b>К оплате при получении:</b> ' + el('oDebtSum').innerText + ' ₽</p>' +
+    '<p><b>Комментарий:</b> ' + (el('oComment').value || '—') + '</p><br><p>Подпись покупателя: ___________________ &nbsp;&nbsp;&nbsp; Подпись курьера: ___________________</p>' +
+    '<script>window.print();<\/script></body></html>'
+  );
+  w.document.close();
+}
+ 
 window.addEventListener('DOMContentLoaded', bootstrap);
