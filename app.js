@@ -1905,24 +1905,5 @@ document.addEventListener('click', e => {
     drop.classList.add('hidden');
   }
 });
-  clearTimeout(addrSuggestTimer);
-  addrSuggestTimer = setTimeout(() => {
-    ymaps.ready(() => {
-      ymaps.suggest(val, { boundedBy: [[55.1, 36.8], [56.2, 38.5]], results: 7 }).then(items => {
-        if (!items || !items.length) {
-          drop.classList.add('hidden');
-          return;
-        }
-        drop.innerHTML = items.map(it => {
-          const safeVal = String(it.value).replace(/'/g, "\\'").replace(/"/g, '&quot;');
-          return '<div onclick="selectSuggestedAddr(\'' + safeVal + '\')" style="padding:9px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px;line-height:1.35;background:#fff;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'#fff\'">📍 ' + it.displayName + '</div>';
-        }).join('');
-        drop.classList.remove('hidden');
-      }).catch(() => {
-        drop.classList.add('hidden');
-      });
-    });
-  }, 200);
-}
-
+  
 window.addEventListener('DOMContentLoaded', bootstrap);
