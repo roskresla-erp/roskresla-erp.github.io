@@ -1115,13 +1115,14 @@ function renderCatalogWorkers() {
     const wsObj = state.workshops.find(x => x.id === w.workshop_id);
     const deptName = wsObj ? wsObj.name : '—';
     const isMe = state.user && w.id === state.user.id;
+    const maxBadge = w.max_user_id ? ' <span style="background:#dcfce7;color:#15803d;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;" title="Уведомления MAX подключены">💬 MAX</span>' : '';
     const actionsHtml = isAdmin
       ? '<button class="btn btn-light" style="padding:3px 7px;font-size:11px;" onclick="editWorkerPin(' + w.id + ')">PIN</button> ' +
         (isMe ? '' : '<button class="btn btn-red" style="padding:3px 7px;font-size:11px;" onclick="fireWorker(' + w.id + ')">Уволить</button>')
       : '<span style="color:#94a3b8;font-size:11px;">Только просмотр</span>';
 
     return '<tr>' +
-      '<td><b>' + w.name + '</b>' + (w.max_per_day ? ' <span style="color:#64748b;font-size:11px;">(норма ' + w.max_per_day + ')</span>' : '') + '</td>' +
+      '<td><b>' + w.name + '</b>' + maxBadge + (w.max_per_day ? ' <span style="color:#64748b;font-size:11px;">(норма ' + w.max_per_day + ')</span>' : '') + '</td>' +
       '<td>' + roleLabel(w.role) + '</td>' +
       '<td>' + deptName + '</td>' +
       '<td class="tc"><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-weight:700;">' + w.pin_code + '</code></td>' +
