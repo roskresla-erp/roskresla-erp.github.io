@@ -327,13 +327,18 @@ function renderWorkersGrid() {
         }
       }
 
-      let otkRowHtml = '';
+            let otkRowHtml = '';
       if (canOtk || isAdmin) {
-        const otkBtn = canOtk
-          ? (isAccepted
-              ? '<button class="btn btn-light" style="padding:4px 10px;font-size:12px;" onclick="changeAcc(\'' + t.id + '\',0,' + pQty + ')">↩️ Снять приёмку ОТК</button>'
-              : '<button class="btn btn-green" style="padding:5px 12px;font-size:12px;" onclick="changeAcc(\'' + t.id + '\',' + pQty + ',' + pQty + ')">✅ Принять ОТК</button>')
-          : '';
+        let otkBtn = '';
+        if (canOtk) {
+          if (isAccepted) {
+            otkBtn = '<button class="btn btn-light" style="padding:4px 10px;font-size:12px;" onclick="changeAcc(\'' + t.id + '\',0,' + pQty + ')">↩️ Снять приёмку ОТК</button>';
+          } else if (isDone) {
+            otkBtn = '<button class="btn btn-green" style="padding:5px 12px;font-size:12px;" onclick="changeAcc(\'' + t.id + '\',' + pQty + ',' + pQty + ')">✅ Принять ОТК</button>';
+          } else {
+            otkBtn = '<button class="btn btn-light" disabled style="padding:4px 10px;font-size:11px;color:#94a3b8;" title="Мастер ещё не отметил выполнение">⏳ Ждёт выполнения</button>';
+          }
+        }
         const editBtn = isAdmin
           ? '<button class="btn btn-light" style="padding:4px 9px;font-size:11px;" onclick="openModal(' + w.id + ',' + t.slot_index + ',\'' + t.id + '\')">Изменить</button>'
           : '';
@@ -410,29 +415,25 @@ async function setSlotUnitStage(taskId, stage) {
 async function changeAcc(taskId, nextVal, maxVal) {
   const clamped = Math.max(0, Math.min(maxVal, nextVal));
   const task = state.tasks.find(t => String(t.id) === String(taskId));
+  if (clamped > 0 && task && Number(task.done_qty || 0) < Number(task.plan_qty || 1)) {
+    alert('Приёмка ОТК невозможна, пока мастер не нажал «Выполнил»!');
+    return;
+  }
   const prevAcc = task ? task.accepted_qty : 0;
-  const prevDone = task ? task.done_qty : 0;
-  const prevStart = task ? task.started_qty : 0;
 
   const patch = { accepted_qty: clamped };
-  if (clamped > 0 && task) {
-    if (Number(task.done_qty || 0) < clamped) patch.done_qty = clamped;
-    if (Number(task.started_qty || 0) < clamped) patch.started_qty = clamped;
-  }
-
   if (task) { Object.assign(task, patch); renderWorkersGrid(); }
   try {
     await sbFetch('tasks?id=eq.' + taskId, { method: 'PATCH', body: JSON.stringify(patch) });
   } catch (err) {
     if (task) {
       task.accepted_qty = prevAcc;
-      task.done_qty = prevDone;
-      task.started_qty = prevStart;
       renderWorkersGrid();
     }
     alert('Ошибка приёмки: ' + err.message);
   }
 }
+
 function getTaskModalEls() {
   const mSel = el('mModel') || el('modalModel') || document.querySelector('#taskModal select:first-of-type');
   const allSels = document.querySelectorAll('#taskModal select');
@@ -455,7 +456,10 @@ function openModal(workerId, slot, taskId) {
 
   const allowedIds = state.allowances.filter(a => a.worker_id === workerId).map(a => a.model_id);
   const availModels = allowedIds.length ? state.models.filter(m => allowedIds.includes(m.id)) : state.models;
-  if (mSel) mSel.innerHTML = availModels.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
+  if (mSel) {
+    mSel.innerHTML = '<option value="">— Выберите модель кресла —</option>' +
+      availModels.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
+  }
 
   if (state.editingTask) {
     if (mSel) mSel.value = state.editingTask.model_id;
@@ -464,6 +468,7 @@ function openModal(workerId, slot, taskId) {
     if (qInp) qInp.value = state.editingTask.plan_qty;
     if (delBtn) delBtn.classList.remove('hidden');
   } else {
+    if (mSel) mSel.value = '';
     onModalModelChange();
     if (qInp) qInp.value = 1;
     if (delBtn) delBtn.classList.add('hidden');
@@ -479,8 +484,13 @@ function onModalModelChange() {
   const { mSel, vSel } = getTaskModalEls();
   if (!mSel || !vSel) return;
   const mId = Number(mSel.value);
+  if (!mId) {
+    vSel.innerHTML = '<option value="">— Сначала выберите модель —</option>';
+    return;
+  }
   const vs = state.variants.filter(v => v.model_id === mId);
-  vSel.innerHTML = vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
+  vSel.innerHTML = '<option value="">— Выберите обивку и цвет —</option>' +
+    vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
 }
 
 async function saveTask() {
