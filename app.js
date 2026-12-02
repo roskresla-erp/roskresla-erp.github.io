@@ -1106,12 +1106,28 @@ async function addVariant() {
   await refreshCatalog(true);
 }
 
+async function syncMaxUsers() {
+  try {
+    const res = await sbFetch('setup_max');
+    await refreshCatalog(true);
+    renderCatalogWorkers();
+    const linked = (res && res.linked_now && res.linked_now.length) ? ('Новые привязки: ' + res.linked_now.join(', ')) : 'Новых сообщений с PIN-кодами пока нет.';
+    alert('✅ Проверка MAX завершена!\n' + linked);
+  } catch (e) {
+    alert('Ошибка проверки MAX: ' + e.message);
+  }
+}
+
 function renderCatalogWorkers() {
   if (!el('catWorkersBody')) return;
   const isAdmin = state.user && state.user.role === 'admin';
   const sorted = [...state.workers].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
-  el('catWorkersBody').innerHTML = sorted.map(w => {
+  const syncRow = isAdmin
+    ? '<tr style="background:#f0fdf4;"><td colspan="5" style="padding:8px 10px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:12px;color:#166534;">Бот MAX: <b>@se15232938_bot</b> (сотрудник пишет боту свой PIN)</span><button class="btn btn-green" style="padding:4px 10px;font-size:12px;" onclick="syncMaxUsers()">🔄 Проверить новые привязки MAX</button></div></td></tr>'
+    : '';
+
+  el('catWorkersBody').innerHTML = syncRow + (sorted.map(w => {
     const wsObj = state.workshops.find(x => x.id === w.workshop_id);
     const deptName = wsObj ? wsObj.name : '—';
     const isMe = state.user && w.id === state.user.id;
@@ -1128,7 +1144,7 @@ function renderCatalogWorkers() {
       '<td class="tc"><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-weight:700;">' + w.pin_code + '</code></td>' +
       '<td class="tr" style="white-space:nowrap;">' + actionsHtml + '</td>' +
     '</tr>';
-  }).join('') || '<tr><td colspan="5" class="tc" style="color:#64748b;">Нет активных сотрудников</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="tc" style="color:#64748b;">Нет активных сотрудников</td></tr>');
 }
 
 async function addWorker() {
