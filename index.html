@@ -467,7 +467,107 @@
     </div>
   </div>
 </div>
+<!-- Модальное окно: Задача #04 — Карточка сотрудника -->
+<div id="workerModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:12px;">
+  <div class="card" style="width:100%;max-width:740px;max-height:92vh;overflow-y:auto;padding:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+      <h3 id="wmTitle" style="margin:0;font-size:17px;">👤 Карточка сотрудника</h3>
+      <button class="btn btn-light" onclick="closeWorkerModal()">✕</button>
+    </div>
 
+    <div style="font-weight:700;color:#1e40af;font-size:13px;margin-bottom:6px;">1. Личные данные и кадровый учёт</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:12px;">
+      <div>
+        <label class="lbl">ФИО сотрудника *</label>
+        <input id="wmName" class="inp" />
+      </div>
+      <div>
+        <label class="lbl">Телефон</label>
+        <input id="wmPhone" class="inp" placeholder="+7 (999) 000-00-00" />
+      </div>
+      <div>
+        <label class="lbl">Дата рождения</label>
+        <input id="wmBirthDate" type="date" class="inp" />
+      </div>
+      <div>
+        <label class="lbl">Дата приёма на работу</label>
+        <input id="wmHireDate" type="date" class="inp" />
+      </div>
+      <div>
+        <label class="lbl">Дата увольнения</label>
+        <input id="wmFireDate" type="date" class="inp" />
+      </div>
+      <div>
+        <label class="lbl">Роль в системе</label>
+        <select id="wmRole" class="inp">
+          <option value="worker">Мастер цеха</option>
+          <option value="driver">Водитель / Курьер</option>
+          <option value="otk">ОТК / Старший мастер</option>
+          <option value="admin">Руководитель</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Подразделение (цех)</label>
+        <select id="wmWorkshop" class="inp"></select>
+      </div>
+      <div>
+        <label class="lbl">Смена по умолчанию</label>
+        <select id="wmShift" class="inp"></select>
+      </div>
+      <div>
+        <label class="lbl">Дневная норма (шт./день)</label>
+        <input id="wmNorm" type="number" min="0" class="inp" placeholder="Без лимита" />
+      </div>
+    </div>
+
+    <div style="font-weight:700;color:#1e40af;font-size:13px;margin-bottom:6px;">2. График выходных дней</div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:12px;">
+      <div style="font-size:12px;color:#475569;margin-bottom:6px;">Регулярные выходные дни недели:</div>
+      <div id="wmWeekdaysBox" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="1"> Пн</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="2"> Вт</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="3"> Ср</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="4"> Чт</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="5"> Пт</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="6"> Сб</label>
+        <label style="font-size:13px;cursor:pointer;"><input type="checkbox" value="0"> Вс</label>
+      </div>
+      <div>
+        <label class="lbl">Разовые выходные / отпуск (даты ГГГГ-ММ-ДД через запятую)</label>
+        <input id="wmOffDates" class="inp" placeholder="Например: 2026-12-25, 2026-12-31" />
+      </div>
+    </div>
+
+    <div id="wmMasterOnlyBox">
+      <div style="font-weight:700;color:#1e40af;font-size:13px;margin-bottom:6px;">3. Ограничение по моделям кресел (допуск)</div>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:12px;">
+        <div style="font-size:12px;color:#475569;margin-bottom:6px;">Отметьте модели, которые может делать мастер (если ничего не отмечено — разрешены все модели):</div>
+        <div id="wmModelsBox" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;"></div>
+      </div>
+
+      <div style="font-weight:700;color:#1e40af;font-size:13px;margin-bottom:6px;">4. Персональные сдельные тарифы мастера (₽ за 1 шт.)</div>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <select id="wmRateModel" class="inp" style="flex:1;min-width:150px;" onchange="onWmRateModelChange()"></select>
+          <select id="wmRateVariant" class="inp" style="flex:1;min-width:150px;"></select>
+          <input id="wmRateVal" type="number" min="0" class="inp" style="width:110px;" placeholder="Ставка ₽" />
+          <button class="btn btn-green" type="button" onclick="addWorkerPersonalRate()">+ Тариф</button>
+        </div>
+        <table style="width:100%;font-size:12px;">
+          <thead><tr><th>Модель</th><th>Вариант</th><th class="tr">Ставка</th><th class="tc">Удал.</th></tr></thead>
+          <tbody id="wmPersonalRatesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="wmErr" style="color:#dc2626;font-size:12px;margin-bottom:8px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #e2e8f0;padding-top:10px;">
+      <button class="btn btn-light" onclick="closeWorkerModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveWorkerModal()">💾 Сохранить карточку</button>
+    </div>
+  </div>
+</div>
+  
 <script src="app.js?v=23"></script>
 </body>
 </html>
