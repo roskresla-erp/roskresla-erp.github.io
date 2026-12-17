@@ -1118,10 +1118,24 @@ async function syncMaxUsers() {
   }
 }
 
+let editingWorkerId = null;
+
+function isWorkerDayOff(w, dateStr) {
+  if (!w || !dateStr) return false;
+  const offDays = Array.isArray(w.off_weekdays) ? w.off_weekdays.map(Number) : [];
+  if (offDays.length) {
+    const dt = new Date(dateStr + 'T12:00:00');
+    if (!isNaN(dt.getTime()) && offDays.includes(dt.getDay())) return true;
+  }
+  const offDates = Array.isArray(w.off_dates) ? w.off_dates : [];
+  return offDates.includes(dateStr);
+}
+
 function renderCatalogWorkers() {
   if (!el('catWorkersBody')) return;
   const isAdmin = state.user && state.user.role === 'admin';
   const sorted = [...state.workers].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
   const syncRow = isAdmin
     ? '<tr style="background:#f0fdf4;"><td colspan="5" style="padding:8px 10px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:12px;color:#166534;">Бот MAX: <b>@se15232938_bot</b> (сотрудник пишет боту свой PIN)</span><button class="btn btn-green" style="padding:4px 10px;font-size:12px;" onclick="syncMaxUsers()">🔄 Проверить новые привязки MAX</button></div></td></tr>'
@@ -1132,19 +1146,183 @@ function renderCatalogWorkers() {
     const deptName = wsObj ? wsObj.name : '—';
     const isMe = state.user && w.id === state.user.id;
     const maxBadge = w.max_user_id ? ' <span style="background:#dcfce7;color:#15803d;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;" title="Уведомления MAX подключены">💬 MAX</span>' : '';
+    const phoneTxt = w.phone ? ' <span style="color:#475569;font-size:11px;">• 📞 ' + w.phone + '</span>' : '';
+    const allowedCnt = state.allowances.filter(a => Number(a.worker_id) === Number(w.id)).length;
+    const allowBadge = allowedCnt > 0 ? ' <span style="background:#e0e7ff;color:#3730a3;padding:1px 5px;border-radius:4px;font-size:10px;">Моделей: ' + allowedCnt + '</span>' : '';
+    const offList = Array.isArray(w.off_weekdays) && w.off_weekdays.length ? w.off_weekdays.map(d => dayNames[Number(d)]).filter(Boolean).join(',') : '';
+    const offBadge = offList ? ' <span style="background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;font-size:10px;">Вых: ' + offList + '</span>' : '';
+
     const actionsHtml = isAdmin
-      ? '<button class="btn btn-light" style="padding:3px 7px;font-size:11px;" onclick="editWorkerPin(' + w.id + ')">PIN</button> ' +
+      ? '<button class="btn btn-primary" style="padding:3px 7px;font-size:11px;" onclick="openWorkerModal(' + w.id + ')">✏️ Карточка</button> ' +
+        '<button class="btn btn-light" style="padding:3px 7px;font-size:11px;" onclick="editWorkerPin(' + w.id + ')">PIN</button> ' +
         (isMe ? '' : '<button class="btn btn-red" style="padding:3px 7px;font-size:11px;" onclick="fireWorker(' + w.id + ')">Уволить</button>')
       : '<span style="color:#94a3b8;font-size:11px;">Только просмотр</span>';
 
     return '<tr>' +
-      '<td><b>' + w.name + '</b>' + maxBadge + (w.max_per_day ? ' <span style="color:#64748b;font-size:11px;">(норма ' + w.max_per_day + ')</span>' : '') + '</td>' +
-      '<td>' + roleLabel(w.role) + '</td>' +
+      '<td><b>' + w.name + '</b>' + maxBadge + phoneTxt +
+        '<div style="margin-top:2px;">' + (w.max_per_day ? '<span style="color:#64748b;font-size:11px;">Норма: ' + w.max_per_day + '</span> ' : '') + allowBadge + offBadge + '</div>' +
+      '</td>' +
+      '<td>' + roleLabel(w.role) + (w.hire_date ? '<div style="font-size:11px;color:#64748b;">с ' + w.hire_date + '</div>' : '') + '</td>' +
       '<td>' + deptName + '</td>' +
       '<td class="tc"><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-weight:700;">' + w.pin_code + '</code></td>' +
       '<td class="tr" style="white-space:nowrap;">' + actionsHtml + '</td>' +
     '</tr>';
   }).join('') || '<tr><td colspan="5" class="tc" style="color:#64748b;">Нет активных сотрудников</td></tr>');
+}
+
+async function openWorkerModal(workerId) {
+  const w = state.workers.find(x => Number(x.id) === Number(workerId));
+  if (!w) return;
+  editingWorkerId = w.id;
+  el('wmErr').innerText = '';
+  el('wmTitle').innerText = '👤 Карточка сотрудника: ' + w.name;
+  el('wmName').value = w.name || '';
+  el('wmPhone').value = w.phone || '';
+  el('wmBirthDate').value = w.birth_date || '';
+  el('wmHireDate').value = w.hire_date || '';
+  el('wmFireDate').value = w.fire_date || '';
+  el('wmRole').value = w.role || 'worker';
+
+  el('wmWorkshop').innerHTML = '<option value="">— Не привязан —</option>' +
+    state.workshops.map(ws => '<option value="' + ws.id + '">' + ws.name + '</option>').join('');
+  el('wmWorkshop').value = w.workshop_id || '';
+
+  el('wmShift').innerHTML = state.shifts.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('');
+  el('wmShift').value = w.default_shift_id || (state.shifts.at(0) ? state.shifts.at(0).id : 1);
+  el('wmNorm').value = w.max_per_day || '';
+
+  const offDays = new Set(Array.isArray(w.off_weekdays) ? w.off_weekdays.map(Number) : []);
+  document.querySelectorAll('#wmWeekdaysBox input[type="checkbox"]').forEach(cb => {
+    cb.checked = offDays.has(Number(cb.value));
+  });
+  el('wmOffDates').value = Array.isArray(w.off_dates) ? w.off_dates.join(', ') : '';
+
+  const allowedSet = new Set(state.allowances.filter(a => Number(a.worker_id) === Number(w.id)).map(a => Number(a.model_id)));
+  el('wmModelsBox').innerHTML = state.models.map(m =>
+    '<label style="font-size:12px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;cursor:pointer;display:flex;align-items:center;gap:6px;">' +
+    '<input type="checkbox" value="' + m.id + '" ' + (allowedSet.has(Number(m.id)) ? 'checked' : '') + '> <span>' + m.name + '</span></label>'
+  ).join('');
+
+  el('wmRateModel').innerHTML = state.models.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
+  onWmRateModelChange();
+  el('wmRateVal').value = '';
+
+  if (!state.pieceRates || !state.pieceRates.length) {
+    try { state.pieceRates = await sbFetch('piece_rates?order=id') || []; } catch (e) {}
+  }
+  renderWorkerPersonalRates();
+  el('workerModal').classList.remove('hidden');
+}
+
+function closeWorkerModal() {
+  editingWorkerId = null;
+  if (el('workerModal')) el('workerModal').classList.add('hidden');
+}
+
+function onWmRateModelChange() {
+  const mId = Number(el('wmRateModel').value);
+  const vs = state.variants.filter(v => Number(v.model_id) === mId);
+  el('wmRateVariant').innerHTML = '<option value="">Все варианты обивки</option>' +
+    vs.map(v => '<option value="' + v.id + '">' + v.variant_name + '</option>').join('');
+}
+
+function renderWorkerPersonalRates() {
+  if (!el('wmPersonalRatesBody') || !editingWorkerId) return;
+  const list = (state.pieceRates || []).filter(r => Number(r.worker_id) === Number(editingWorkerId));
+  el('wmPersonalRatesBody').innerHTML = list.map(r => {
+    const mName = (state.models.find(m => Number(m.id) === Number(r.model_id)) || {}).name || '—';
+    const vName = r.variant_id ? ((state.variants.find(v => Number(v.id) === Number(r.variant_id)) || {}).variant_name || '—') : 'Все варианты';
+    return '<tr><td><b>' + mName + '</b></td><td>' + vName + '</td><td class="tr"><b>' + Number(r.rate_rub).toLocaleString('ru-RU') + ' ₽</b></td>' +
+      '<td class="tc"><button class="btn btn-red" type="button" style="padding:2px 6px;font-size:11px;" onclick="delWorkerPersonalRate(' + r.id + ')">✕</button></td></tr>';
+  }).join('') || '<tr><td colspan="4" class="tc" style="color:#64748b;">Индивидуальных ставок нет (действуют общие тарифы цеха)</td></tr>';
+}
+
+async function addWorkerPersonalRate() {
+  if (!editingWorkerId) return;
+  const mId = Number(el('wmRateModel').value);
+  const vId = el('wmRateVariant').value ? Number(el('wmRateVariant').value) : null;
+  const rate = Number(el('wmRateVal').value);
+  if (!mId || rate < 0 || el('wmRateVal').value === '') return;
+
+  const existing = (state.pieceRates || []).find(r =>
+    Number(r.worker_id || 0) === Number(editingWorkerId) &&
+    Number(r.model_id) === mId &&
+    Number(r.variant_id || 0) === Number(vId || 0)
+  );
+  if (existing) {
+    await sbFetch('piece_rates?id=eq.' + existing.id, { method: 'PATCH', body: JSON.stringify({ rate_rub: rate }) });
+  } else {
+    await sbFetch('piece_rates', {
+      method: 'POST',
+      body: JSON.stringify({ workshop_id: null, model_id: mId, variant_id: vId, worker_id: editingWorkerId, rate_rub: rate })
+    });
+  }
+  el('wmRateVal').value = '';
+  state.pieceRates = await sbFetch('piece_rates?order=id') || [];
+  renderWorkerPersonalRates();
+  loadPieceRates();
+}
+
+async function delWorkerPersonalRate(rateId) {
+  await sbFetch('piece_rates?id=eq.' + rateId, { method: 'DELETE' });
+  state.pieceRates = await sbFetch('piece_rates?order=id') || [];
+  renderWorkerPersonalRates();
+  loadPieceRates();
+}
+async function saveWorkerModal() {
+  if (!editingWorkerId) return;
+  const name = el('wmName').value.trim();
+  if (!name) { el('wmErr').innerText = 'Укажите ФИО сотрудника!'; return; }
+
+  const offWeekdays = [];
+  document.querySelectorAll('#wmWeekdaysBox input[type="checkbox"]:checked').forEach(cb => {
+    offWeekdays.push(Number(cb.value));
+  });
+  const offDates = el('wmOffDates').value
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s));
+
+  const fireDateVal = el('wmFireDate').value || null;
+  const roleVal = el('wmRole').value;
+  const normVal = Number(el('wmNorm').value);
+
+  const patch = {
+    name: name,
+    phone: el('wmPhone').value.trim(),
+    birth_date: el('wmBirthDate').value || null,
+    hire_date: el('wmHireDate').value || null,
+    fire_date: fireDateVal,
+    role: roleVal,
+    workshop_id: el('wmWorkshop').value ? Number(el('wmWorkshop').value) : null,
+    default_shift_id: el('wmShift').value ? Number(el('wmShift').value) : 1,
+    max_per_day: normVal > 0 ? normVal : null,
+    off_weekdays: offWeekdays,
+    off_dates: offDates,
+    is_active: fireDateVal ? false : true
+  };
+  if (fireDateVal) patch.pin_code = 'FIRED_' + Date.now();
+
+  try {
+    await sbFetch('workers?id=eq.' + editingWorkerId, { method: 'PATCH', body: JSON.stringify(patch) });
+
+    await sbFetch('worker_allowed_models?worker_id=eq.' + editingWorkerId, { method: 'DELETE' });
+    const checkedModels = [];
+    document.querySelectorAll('#wmModelsBox input[type="checkbox"]:checked').forEach(cb => {
+      checkedModels.push({ worker_id: editingWorkerId, model_id: Number(cb.value) });
+    });
+    if (checkedModels.length) {
+      await sbFetch('worker_allowed_models', { method: 'POST', body: JSON.stringify(checkedModels) });
+    }
+
+    await refreshCatalog(true);
+    closeWorkerModal();
+    renderCatalogWorkers();
+    renderWorkersGrid();
+    alert('✅ Карточка сотрудника сохранена!');
+  } catch (err) {
+    el('wmErr').innerText = 'Ошибка сохранения: ' + err.message;
+  }
 }
 
 async function addWorker() {
@@ -1176,6 +1354,7 @@ async function addWorker() {
         workshop_id: role === 'worker' ? wsId : null,
         default_shift_id: defShift,
         max_per_day: role === 'worker' ? maxPerDay : null,
+        hire_date: new Date().toISOString().slice(0, 10),
         color_hex: '#ebf3fa',
         is_active: true
       })
@@ -1222,7 +1401,7 @@ async function fireWorker(workerId) {
   try {
     await sbFetch('workers?id=eq.' + workerId, {
       method: 'PATCH',
-      body: JSON.stringify({ is_active: false, pin_code: 'FIRED_' + Date.now() })
+      body: JSON.stringify({ is_active: false, fire_date: new Date().toISOString().slice(0, 10), pin_code: 'FIRED_' + Date.now() })
     });
     await refreshCatalog(true);
     renderCatalogWorkers();
@@ -1232,6 +1411,7 @@ async function fireWorker(workerId) {
     alert('Ошибка при увольнении: ' + err.message);
   }
 }
+
 function setReportPeriodPreset(preset, skipLoad) {
   const now = new Date();
   const baseVal = (el('repDateFrom') && el('repDateFrom').value) ? el('repDateFrom').value : now.toISOString().slice(0, 10);
